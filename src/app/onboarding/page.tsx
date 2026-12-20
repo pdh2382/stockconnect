@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import CompanyRegistrationForm from "@/components/CompanyRegistrationForm";
 
 export default async function OnboardingPage() {
   const supabase = await createClient();
@@ -12,24 +13,27 @@ export default async function OnboardingPage() {
     redirect("/login");
   }
 
-  return (
-    <section className="mx-auto max-w-3xl px-6 py-16">
+  const { data: membership, error } = await supabase
+    .from("company_members")
+    .select("company_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
 
-      <div className="rounded-xl border border-border bg-surface p-8">
+  if (error) {
+    console.error(error);
 
-        <h1 className="text-2xl font-bold text-success">
-          회원가입이 완료되었습니다.
-        </h1>
-
-        <p className="mt-4 text-secondary">
-          가입 이메일: {user.email}
+    return (
+      <section className="mx-auto max-w-3xl px-6 py-16">
+        <p className="text-danger">
+          기업 소속 정보를 불러오지 못했습니다.
         </p>
+      </section>
+    );
+  }
 
-        <p className="mt-3 text-muted">
-          다음 단계에서는 기업 정보를 등록합니다.
-        </p>
+  if (membership) {
+    redirect("/company");
+  }
 
-      </div>
-    </section>
-  );
+  return <CompanyRegistrationForm />;
 }
