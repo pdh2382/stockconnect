@@ -5,7 +5,11 @@ import {
   Zap,
   Package,
   Handshake,
+  CircleUser,
 } from "lucide-react";
+
+import { createClient } from "@/lib/supabase/server";
+import LogoutButton from "@/components/LogoutButton";
 
 const navigation = [
   {
@@ -30,7 +34,13 @@ const navigation = [
   },
 ];
 
-export default function Header() {
+export default async function Header() {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   return (
     <header className="border-b border-border bg-surface">
 
@@ -44,9 +54,9 @@ export default function Header() {
           </div>
 
           <div>
-            <h1 className="text-xl font-bold">
+            <span className="text-xl font-bold">
               StockConnect
-            </h1>
+            </span>
 
             <p className="text-xs text-muted">
               기업 간 예비부품 조달망
@@ -54,21 +64,39 @@ export default function Header() {
           </div>
         </Link>
 
-        {/* 인증 버튼 */}
+        {/* 인증 상태에 따른 버튼 */}
         <div className="flex items-center gap-3">
-          <Link
-            href="/login"
-            className="rounded-lg px-4 py-2 text-sm font-medium text-secondary hover:bg-background"
-          >
-            로그인
-          </Link>
 
-          <Link
-            href="/signup"
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-primary-hover"
-          >
-            기업 등록
-          </Link>
+          {user ? (
+            <>
+              <Link
+                href="/onboarding"
+                className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-secondary hover:bg-background"
+              >
+                <CircleUser size={18} />
+                내 계정
+              </Link>
+
+              <LogoutButton />
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="rounded-lg px-4 py-2 text-sm font-medium text-secondary hover:bg-background"
+              >
+                로그인
+              </Link>
+
+              <Link
+                href="/signup"
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-primary-hover"
+              >
+                기업 등록
+              </Link>
+            </>
+          )}
+
         </div>
       </div>
 
