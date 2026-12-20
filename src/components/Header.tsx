@@ -1,0 +1,99 @@
+import Link from "next/link";
+import {
+  Boxes,
+  Search,
+  Zap,
+  Package,
+  Handshake,
+} from "lucide-react";
+
+const navigation = [
+  {
+    name: "부품 검색",
+    href: "/search",
+    icon: Search,
+  },
+  {
+    name: "긴급 조달",
+    href: "/requests",
+    icon: Zap,
+  },
+  {
+    name: "재고 관리",
+    href: "/inventory",
+    icon: Package,
+  },
+  {
+    name: "거래 관리",
+    href: "/transactions",
+    icon: Handshake,
+  },
+];
+
+export default function Header() {
+  return (
+    <header className="border-b border-border bg-surface">
+
+      {/* 상단 헤더 */}
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
+
+        {/* 로고 */}
+        <Link href="/" className="flex items-center gap-3">
+          <div className="rounded-lg bg-primary p-2.5 text-white">
+            <Boxes size={26} />
+          </div>
+
+          <div>
+            <h1 className="text-xl font-bold">
+              StockConnect
+            </h1>
+
+            <p className="text-xs text-muted">
+              기업 간 예비부품 조달망
+            </p>
+          </div>
+        </Link>
+
+        {/* 인증 버튼 */}
+        <div className="flex items-center gap-3">
+          <Link
+            href="/login"
+            className="rounded-lg px-4 py-2 text-sm font-medium text-secondary hover:bg-background"
+          >
+            로그인
+          </Link>
+
+          <Link
+            href="/signup"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-primary-hover"
+          >
+            기업 등록
+          </Link>
+        </div>
+      </div>
+
+      {/* 내비게이션 */}
+      <div className="border-t border-border">
+        <nav className="mx-auto flex max-w-7xl items-center gap-8 overflow-x-auto px-6">
+
+          {navigation.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <Link
+                key={item.name}
+                href={item.href}
+                className="flex shrink-0 items-center gap-2 py-4 text-sm font-medium text-secondary transition hover:text-primary"
+              >
+                <Icon size={18} />
+                {item.name}
+              </Link>
+            );
+          })}
+
+        </nav>
+      </div>
+
+    </header>
+  );
+}
