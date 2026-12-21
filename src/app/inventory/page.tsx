@@ -8,7 +8,15 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function InventoryPage() {
+function searchable(value: string) {
+  return value.normalize("NFKC").toLowerCase();
+}
+
+export default async function InventoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
   const supabase = await createClient();
 
   // 1. 사용자 인증 확인
@@ -73,7 +81,11 @@ export default async function InventoryPage() {
       .order("created_at", { ascending: false });
 
   if (inventoryError) {
-    console.error(inventoryError);
+    console.warn(
+      "[inventory] Supabase query failed:",
+      inventoryError.code,
+      inventoryError.message
+    );
 
     return (
       <section className="mx-auto max-w-6xl px-6 py-16">
@@ -85,6 +97,15 @@ export default async function InventoryPage() {
   }
 
   const items = inventories ?? [];
+  const { q } = await searchParams;
+  const query = typeof q === "string" ? q.trim().slice(0, 120) : "";
+  const queryKey = searchable(query);
+  const rows = query ? items.filter((item) => {
+    const part = Array.isArray(item.parts) ? item.parts[0] : item.parts;
+    return part && [part.name, part.part_number, part.manufacturer].some((value) =>
+      typeof value === "string" && searchable(value).includes(queryKey)
+    );
+  }) : items;
 
   // 4. 재고 현황 집계
   const totalParts = items.length;
@@ -179,10 +200,27 @@ export default async function InventoryPage() {
       <div className="overflow-hidden rounded-xl
                       border border-border bg-surface">
 
-        <div className="border-b border-border p-6">
-          <h2 className="text-lg font-bold">
-            보유 부품 목록
-          </h2>
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border p-6">
+          <div>
+            <h2 className="text-lg font-bold">보유 부품 목록</h2>
+            {query && <p className="mt-1 text-sm text-muted">{rows.length}종 검색됨</p>}
+          </div>
+          {items.length > 0 && (
+            <form action="/inventory" className="flex flex-wrap items-center gap-2" role="search">
+              <input
+                name="q"
+                type="search"
+                aria-label="자사 보유 부품 찾기"
+                placeholder="부품명·번호·제조사"
+                key={query}
+                defaultValue={query}
+                maxLength={120}
+                className="min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-blue-100"
+              />
+              <button type="submit" className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-background">검색</button>
+              {query && <Link href="/inventory" className="px-2 text-sm text-primary hover:underline">초기화</Link>}
+            </form>
+          )}
         </div>
 
         {items.length === 0 ? (
@@ -216,9 +254,11 @@ export default async function InventoryPage() {
             )}
           </div>
 
+        ) : rows.length === 0 ? (
+          <p className="px-6 py-16 text-center text-sm text-muted">검색 조건과 일치하는 보유 부품이 없습니다.</p>
         ) : (
 
-          /* 등록된 재고가 있는 경우 */
+          /* 검색 결과 또는 전체 재고 */
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
 
@@ -234,7 +274,7 @@ export default async function InventoryPage() {
               </thead>
 
               <tbody>
-                {items.map((item) => {
+                {rows.map((item) => {
                   const part = Array.isArray(item.parts)
                     ? item.parts[0]
                     : item.parts;

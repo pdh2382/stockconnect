@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -20,7 +21,9 @@ export default function RootLayout({
     <html lang="ko">
       <body className="flex min-h-screen flex-col">
 
-        <Header />
+        <Suspense fallback={<div aria-hidden="true" className="min-h-28 border-b border-border bg-surface" />}>
+          <Header />
+        </Suspense>
 
         <main className="flex-1">
           {children}
