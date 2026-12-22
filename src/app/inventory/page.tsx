@@ -7,6 +7,7 @@ import {
   Plus,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import InventoryActions from "@/components/InventoryActions";
 
 function searchable(value: string) {
   return value.normalize("NFKC").toLowerCase();
@@ -270,6 +271,9 @@ export default async function InventoryPage({
                   <th className="px-6 py-4">거래 가능</th>
                   <th className="px-6 py-4">판매 가격</th>
                   <th className="px-6 py-4">일일 대여료</th>
+                  {canManage && (
+                  <th className="px-6 py-4">관리</th>
+                  )}
                 </tr>
               </thead>
 
@@ -324,7 +328,18 @@ export default async function InventoryPage({
                           ? `${item.rental_price.toLocaleString("ko-KR")}원`
                           : "-"}
                       </td>
-                    </tr>
+
+                      {/* 재고 관리 버튼 */}
+                      {canManage && (
+                        <td className="px-6 py-4">
+                          <InventoryActions
+                            inventoryId={item.id}
+                            partName={part?.name ?? "부품"}
+                          />
+                        </td>
+                      )}
+
+                      </tr>
                   );
                 })}
               </tbody>
