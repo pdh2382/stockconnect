@@ -102,7 +102,7 @@ export default async function Header() {
 
       {/* 내비게이션 */}
       <div className="border-t border-border">
-        <nav className="mx-auto flex max-w-7xl items-center gap-8 overflow-x-auto px-6">
+        <nav className="mx-auto flex max-w-7xl items-center justify-between gap-1 px-3 sm:justify-start sm:gap-8 sm:px-6">
 
           {navigation.map((item) => {
             const Icon = item.icon;
@@ -111,9 +111,9 @@ export default async function Header() {
               <Link
                 key={item.name}
                 href={item.href}
-                className="flex shrink-0 items-center gap-2 py-4 text-sm font-medium text-secondary transition hover:text-primary"
+                className="flex shrink-0 items-center gap-2 py-4 text-xs sm:text-sm font-medium text-secondary transition hover:text-primary"
               >
-                <Icon size={18} />
+                <Icon className="hidden sm:block" size={18} />
                 {item.name}
               </Link>
             );

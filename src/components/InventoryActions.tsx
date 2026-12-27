@@ -50,7 +50,7 @@ export default function InventoryActions({
         alert(
           error.code === "P0001"
             ? error.message
-            : "재고 삭제 중 오류가 발생했습니다."
+            : error.code === "23503" ? "제안이나 거래 기록이 있는 재고는 삭제할 수 없습니다. 거래 가능 수량을 0으로 변경하세요." : "재고 삭제 중 오류가 발생했습니다."
         );
 
         return;

@@ -153,7 +153,7 @@ export default async function InventoryPage({
           </h1>
 
           <p className="mt-2 text-muted">
-            우리 기업의 보유 부품과 거래 조건을 관리하세요.
+            거래 가능 수량이 있는 판매·대여 부품만 타사 검색에 표시됩니다.
           </p>
         </div>
 
@@ -261,7 +261,7 @@ export default async function InventoryPage({
 
           /* 검색 결과 또는 전체 재고 */
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[850px] text-left text-sm tabular-nums">
 
               <thead className="border-b border-border
                                 bg-background text-muted">

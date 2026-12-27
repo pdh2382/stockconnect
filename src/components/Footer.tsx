@@ -60,7 +60,7 @@ export default function Footer() {
           </p>
 
           <span className="rounded-md bg-slate-200 px-3 py-1 text-xs text-secondary">
-            Prototype v0.1
+            공모전 시연용 · 실제 결제 없음
           </span>
 
         </div>

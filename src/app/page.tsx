@@ -38,23 +38,23 @@ export default function Home() {
   return (
     <>
       {/* Hero Section */}
-      <section className="bg-slate-900 text-white">
-        <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
+      <section className="bg-linear-to-br from-slate-950 via-slate-900 to-blue-950 text-white">
+        <div className="mx-auto max-w-7xl px-6 py-14 md:py-20">
 
           <p className="mb-5 text-sm font-semibold tracking-widest text-blue-300">
-            B2B SPARE PARTS NETWORK
+            제조기업을 위한 긴급 예비부품 조달망
           </p>
 
-          <h1 className="text-4xl font-bold leading-tight md:text-6xl">
-            필요한 부품을,
+          <h1 className="text-3xl font-bold leading-tight break-keep tracking-tight md:text-5xl">
+            설비가 멈췄을 때,
             <br />
-            필요한 순간에.
+            가까운 기업에서 부품을 찾으세요.
           </h1>
 
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">
-            기업 간 예비부품 공유를 통해
-            긴급한 부품 조달 문제를 해결하세요.
-            StockConnect가 제조기업을 연결합니다.
+            품번으로 가용 재고와 판매·대여 가격을 비교하세요.
+            원하는 부품이 없다면 긴급 조달 요청을 등록하세요.
+
           </p>
 
           {/* 검색창 */}
@@ -95,7 +95,7 @@ export default function Home() {
             </Link>
 
             <Link
-              href="/inventory"
+              href="/inventory/new"
               className="flex items-center gap-2 rounded-lg border border-slate-500 px-5 py-3 font-medium hover:bg-slate-800"
             >
               <Package size={18} />
@@ -156,4 +156,4 @@ export default function Home() {
       </section>
     </>
   );
-} 
+}
