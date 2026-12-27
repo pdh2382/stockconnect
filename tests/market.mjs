@@ -1,0 +1,175 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync, readdirSync } from "node:fs";
+import assert from "node:assert/strict";
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+grant usage on schema auth to authenticated; set timezone='Asia/Seoul';`);
+for (const file of readdirSync("supabase/migrations").sort())
+  await db.exec(readFileSync("supabase/migrations/" + file, "utf8"));
+console.log("migrations OK");
+
+await db.exec(readFileSync("tests/inventory-db.sql", "utf8"));
+const query = async (sql, args = []) => (await db.query(sql, args)).rows;
+const rpc = async (action, p = {}) =>
+  (
+    await query("select public.market($1,$2) as result", [
+      action,
+      JSON.stringify(p),
+    ])
+  )[0].result;
+const login = (i) =>
+  db.exec(
+    "set role authenticated; set request.jwt.claim.sub='10000000-0000-0000-0000-00000000000" +
+      i +
+      "'",
+  );
+await db.exec(
+  "reset role; insert into auth.users select ('10000000-0000-0000-0000-00000000000'||i)::uuid from generate_series(4,6) i",
+);
+for (const i of [4, 5, 6]) {
+  await login(i);
+  await query("select public.register_company($1,$2,'부산')", [
+    "기업" + i,
+    "900000000" + i,
+  ]);
+}
+await login(5);
+const stock = (
+  await query(
+    "select public.register_inventory('모터','SC1','Maker','모터',10,7,true,true,1200,100) id",
+  )
+)[0].id;
+await query(
+  "select public.register_inventory('숨김','SC2','Maker','모터',5,0)",
+);
+const counts = async (t, v) =>
+  assert.deepEqual(
+    await query(
+      "select quantity,available_quantity from public.inventories where id=$1",
+      [stock],
+    ),
+    [{ quantity: t, available_quantity: v }],
+  );
+const order = { stock, qty: 4, kind: "buy", price: 1200, note: "테스트" };
+await assert.rejects(rpc("order", order));
+await login(4);
+assert.equal((await rpc("search", { q: "SC2" })).length, 0);
+assert.equal(
+  (
+    await rpc("search", {
+      q: "SC1",
+      region: "부산",
+      category: "모터",
+      kind: "rent",
+    })
+  )[0].qty,
+  7,
+);
+assert.equal(
+  (await query("select * from public.inventories where id=$1", [stock])).length,
+  0,
+);
+await assert.rejects(query("select public.delete_inventory($1)", [stock]));
+await assert.rejects(
+  query("select public.update_inventory($1,10,2,true,true,100,100)", [stock]),
+);
+for (const p of [
+  { price: 1 },
+  { qty: 8 },
+  { qty: -1 },
+  { kind: "rent", price: 100 },
+])
+  await assert.rejects(rpc("order", { ...order, ...p }));
+await rpc("order", order);
+await rpc("order", order);
+const [one, two] = await rpc("transactions");
+await login(6);
+assert.deepEqual(await rpc("transactions"), []);
+await assert.rejects(rpc("approve", { id: one.id }));
+await login(5);
+await query("select public.update_inventory($1,10,7,true,true,1300,100)", [
+  stock,
+]);
+await rpc("approve", { id: one.id });
+await counts(6, 3);
+for (const t of [one, two]) await assert.rejects(rpc("approve", { id: t.id }));
+await rpc("reject", { id: two.id });
+await rpc("finish", { id: one.id });
+await login(4);
+assert.equal(
+  (await rpc("transactions")).find((t) => t.status === "done").price,
+  1200,
+);
+console.log("A purchase + price snapshot OK");
+const starts = (await query("select current_date::text d"))[0].d;
+const rent = {
+  ...order,
+  kind: "rent",
+  qty: 2,
+  price: 100,
+  starts,
+  ends: starts,
+};
+await rpc("order", rent);
+const id = (await rpc("transactions"))[0].id;
+await login(5);
+await rpc("approve", { id });
+await counts(6, 1);
+await assert.rejects(
+  query("select public.update_inventory($1,6,6,true,true,1300,100)", [stock]),
+);
+await assert.rejects(query("select public.delete_inventory($1)", [stock]));
+await rpc("finish", { id });
+await assert.rejects(rpc("finish", { id }));
+await counts(6, 3);
+console.log("B rental + guard + return OK");
+await login(4);
+await rpc("request", {
+  title: "긴급",
+  part: "모터",
+  code: "SC1",
+  maker: "Maker",
+  qty: 2,
+  kind: "buy",
+  region: "부산",
+  deadline: starts,
+  note: "테스트",
+});
+const need = (await rpc("requests"))[0].id;
+await login(5);
+await rpc("offer", {
+  id: need,
+  stock,
+  qty: 2,
+  price: 1250,
+  delivery: starts,
+  note: "배송",
+});
+await login(6);
+assert.equal((await rpc("requests"))[0].proposals, null);
+await login(4);
+const accept = { id: need, offer: (await rpc("requests"))[0].proposals[0].id };
+await rpc("accept", accept);
+await assert.rejects(rpc("accept", accept));
+assert.equal((await rpc("transactions"))[0].need, need);
+await login(5);
+await counts(4, 1);
+console.log("C urgent offer OK");
+await db.exec("reset role; set role anon");
+await assert.rejects(rpc("search"));
+await assert.rejects(query("select * from sc_market.deals"));
+console.log("D isolation OK");
+await db.exec("reset role");
+for (let i = 0; i < 2; i++)
+  await db.exec(readFileSync("supabase/seed.sql", "utf8"));
+assert.equal(
+  (
+    await query(
+      "select count(*)::int n from public.inventories i join public.companies c on c.id=i.company_id where c.name like '[시연]%'",
+    )
+  )[0].n,
+  42,
+);
+console.log("seed twice OK");
+await db.close();
