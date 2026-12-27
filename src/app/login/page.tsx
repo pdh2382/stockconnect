@@ -35,7 +35,8 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/onboarding");
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.replace(next && (next.startsWith("/search?") || ["/requests","/requests?compose=1","/requests?view=match"].includes(next)) ? next : "/onboarding");
       router.refresh();
 
     } catch {

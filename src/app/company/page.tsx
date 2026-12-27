@@ -151,7 +151,7 @@ export default async function CompanyPage() {
         </div>
       </div>
 
-      {/* 주요 기능 이동 */}
+      <div className="mt-6 flex flex-wrap gap-4 font-semibold text-primary"><Link href="/search">공급 재고 검색 →</Link><Link href="/requests?compose=1">긴급 조달 요청 작성 →</Link></div>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
 
         <Link

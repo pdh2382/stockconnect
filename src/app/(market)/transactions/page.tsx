@@ -66,6 +66,22 @@ export default async function Transactions({
             {d.kind === "rent" ? "/일" : ""}
           </p>
           <p>{d.note}</p>
+          {d.status === "waiting" && (
+            <p>
+              {d.outgoing
+                ? "공급사의 승인을 기다리고 있습니다. 승인 전까지 취소할 수 있습니다."
+                : "재고와 인도 일정을 확인한 뒤 승인하거나 거절하세요."}
+            </p>
+          )}
+          {d.status === "approved" && (
+            <p>
+              {d.outgoing
+                ? "공급사와 인도 일정을 확인하세요."
+                : d.kind === "rent"
+                  ? "부품을 돌려받은 뒤 반납을 확인하세요."
+                  : "인도 후 거래 완료를 눌러 주세요."}
+            </p>
+          )}
           <div className="bar mt-4">
             <strong>총액 {total(d.price, d.qty, d.starts, d.ends)}</strong>
             {d.can_manage && (

@@ -65,6 +65,10 @@ export type Need = {
 export type Stock = {
   id: string;
   label: string;
+  code: string;
+  maker: string;
+  sale: number | null;
+  rental: number | null;
   qty: number;
   buy: boolean;
   rent: boolean;
@@ -72,12 +76,24 @@ export type Stock = {
 export async function market<T>(
   action: string,
   payload: Record<string, string> = {},
+  requestView = "",
 ) {
   const db = await createClient();
   const {
     data: { user },
   } = await db.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    const query = new URLSearchParams(
+      Object.entries(payload).filter(([, v]) => !!v),
+    );
+    const path =
+      action === "search" && !payload.id && query.size
+        ? "/search?" + query
+        : action === "requests"
+          ? "/requests" + requestView
+          : "";
+    redirect(path ? "/login?next=" + encodeURIComponent(path) : "/login");
+  }
   const { data: member, error: membershipError } = await db
     .from("company_members")
     .select("role")
@@ -88,6 +104,7 @@ export async function market<T>(
   const { data, error } = await db.rpc("market", { action, payload });
   if (error) throw Error("거래 정보를 확인할 수 없습니다.");
   return {
+    today: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10),
     rows: data as T[],
     manage: ["owner", "admin"].includes(member.role),
     db,

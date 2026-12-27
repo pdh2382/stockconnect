@@ -35,6 +35,24 @@
   margin: 18px 0;
   box-shadow: 0 3px 9px #14274704;
 }
+.market .compose {
+  background: #edf4ff;
+  border-color: #bed4f9;
+}
+.market .compose > summary {
+  list-style: none;
+}
+.market .compose[open] {
+  background: white;
+}
+.market .compose[open] > summary::after {
+  content: "접기";
+  float: right;
+  font-size: 14px;
+}
+.market nav.actions a {
+  padding-inline: clamp(8px, 2.5vw, 18px);
+}
 .market .result {
   margin: 0;
   transition: border-color 0.18s;

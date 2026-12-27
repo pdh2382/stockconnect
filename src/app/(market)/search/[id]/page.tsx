@@ -9,6 +9,8 @@ export default async function Detail({
 }) {
   const { id } = await params;
   const {
+    db,
+    today,
     rows: [i],
     manage,
   } = await market<Listing>("search", { id });
@@ -18,6 +20,13 @@ export default async function Detail({
         현재 거래할 수 없는 재고입니다. 검색으로 돌아가기
       </Link>
     );
+  const { data: part, error } = await db
+    .from("parts")
+    .select("description,specifications")
+    .eq("manufacturer", i.manufacturer)
+    .eq("part_number", i.part_number)
+    .maybeSingle();
+  const specs = Object.entries(part?.specifications ?? {});
   return (
     <>
       <Link href="/search">← 부품 검색</Link>
@@ -28,6 +37,26 @@ export default async function Detail({
           </small>
           <h1>{i.name}</h1>
           <p>제조사 {i.manufacturer}</p>
+          {part?.description && <p>{part.description}</p>}
+          {specs.length ? (
+            <dl className="mt-4 rounded-lg bg-slate-50 p-4 text-sm">
+              {specs.map(([k, v]) => (
+                <div key={k} className="grid grid-cols-3 gap-2 py-1">
+                  <dt className="font-semibold">{k}</dt>
+                  <dd className="col-span-2">
+                    {typeof v === "string" ? v : JSON.stringify(v)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p>
+              {error
+                ? "규격을 불러오지 못했습니다."
+                : "등록된 세부 규격이 없습니다."}{" "}
+              요청 전 호환 여부를 확인하세요.
+            </p>
+          )}
           <h2>
             {i.supplier} · {i.region}
           </h2>
@@ -40,7 +69,7 @@ export default async function Detail({
         <section className="panel">
           <h2>거래 요청</h2>
           {manage ? (
-            <Order item={i} />
+            <Order today={today} item={i} />
           ) : (
             <p>소유자와 관리자만 요청할 수 있습니다.</p>
           )}

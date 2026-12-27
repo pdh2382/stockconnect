@@ -1,57 +1,91 @@
 "use client";
-import { useState, useTransition, type ReactNode, type FormEvent } from "react";
+import {
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { Listing, Stock, Need } from "@/lib/market";
+import type { Listing, Need } from "@/lib/market";
 import { total, won } from "@/lib/pricing";
+import type { supplyOptions } from "@/lib/supply";
+
 export function Submit({
   action,
   fields = {},
   label,
   children,
   secondary = false,
+  confirmation,
 }: {
   action: string;
   fields?: Record<string, string | number>;
   label: string;
   children?: ReactNode;
   secondary?: boolean;
+  confirmation?: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const sending = useRef(false);
+  const [success, setSuccess] = useState(false);
   function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (sending.current || pending) return;
     const form = e.currentTarget;
     const payload = { ...fields, ...Object.fromEntries(new FormData(form)) };
     if (
       !["request", "order"].includes(action) &&
-      !confirm(label + "하시겠습니까?")
+      !confirm(confirmation ?? label + "하시겠습니까?")
     )
       return;
+    sending.current = true;
+    setSuccess(false);
     setError("");
     start(async () => {
-      const { error } = await createClient().rpc("market", { action, payload });
-      if (error) {
+      try {
+        const { error } = await createClient().rpc("market", {
+          action,
+          payload,
+        });
+        if (error) {
+          setError(
+            error.code === "P0001"
+              ? error.message
+              : error.code === "23505"
+                ? "이미 등록한 항목입니다."
+                : "처리할 수 없습니다. 입력값과 현재 상태를 확인해 주세요.",
+          );
+          return;
+        }
+        setSuccess(true);
+        form.reset();
+        form.closest("details")?.removeAttribute("open");
+        if (action === "order" || action === "accept")
+          router.push("/transactions");
+        if (action === "request") router.replace("/requests?view=mine");
+        if (action === "offer") router.replace("/requests");
+        router.refresh();
+      } catch {
         setError(
-          error.code === "P0001"
-            ? error.message
-            : error.code === "23505"
-              ? "이미 등록한 항목입니다."
-              : "처리할 수 없습니다. 입력값과 현재 상태를 확인해 주세요.",
+          "처리 결과를 확인할 수 없습니다. 다시 보내기 전에 목록을 확인하세요.",
         );
-        return;
+      } finally {
+        sending.current = false;
       }
-      form.reset();
-      form.closest("details")?.removeAttribute("open");
-      if (action === "order" || action === "accept")
-        router.push("/transactions");
-      router.refresh();
     });
   }
   return (
     <form onSubmit={send} className={children ? "fields" : ""}>
       {children}
+      {success && (
+        <p className="wide" role="status">
+          처리했습니다.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-danger">
           {error}
@@ -123,7 +157,7 @@ function Day({
     </label>
   );
 }
-export function Order({ item }: { item: Listing }) {
+export function Order({ item, today }: { item: Listing; today: string }) {
   const [mode, setMode] = useState(item.sale ? "buy" : "rent"),
     [qty, setQty] = useState(1),
     [a, setA] = useState(""),
@@ -152,8 +186,13 @@ export function Order({ item }: { item: Listing }) {
       <Quantity max={item.qty} onChange={setQty} />
       {mode === "rent" && (
         <>
-          <Day label="시작일" name="starts" onChange={setA} />
-          <Day label="종료일 (포함)" name="ends" min={a} onChange={setB} />
+          <Day min={today} label="시작일" name="starts" onChange={setA} />
+          <Day
+            label="종료일 (포함)"
+            name="ends"
+            min={a || today}
+            onChange={setB}
+          />
         </>
       )}
       <Note />
@@ -170,9 +209,31 @@ export function Order({ item }: { item: Listing }) {
     </Submit>
   );
 }
-export function RequestForm() {
+export function RequestForm({
+  today,
+  q,
+  region,
+  kind,
+}: {
+  today: string;
+  q: string;
+  region: string;
+  kind: string;
+}) {
+  const isCode = /^[a-z0-9._/-]*\d[a-z0-9._/-]*$/i.test(q);
+  const draft: Record<string, string> = {
+    title: q ? (q + " 긴급 조달").slice(0, 150) : "",
+    part: isCode ? "" : q,
+    code: isCode ? q : "",
+    region,
+  };
   return (
     <Submit action="request" label="긴급 요청 등록">
+      {q && (
+        <p className="wide">
+          검색 조건을 옮겼습니다. 부품명과 품번을 확인하세요.
+        </p>
+      )}
       {Object.entries({
         title: "요청 제목",
         part: "부품명",
@@ -182,48 +243,93 @@ export function RequestForm() {
       }).map(([name, label]) => (
         <label key={name} className={name === "title" ? "wide" : ""}>
           {label}
-          <input required maxLength={150} name={name} />
+          <input
+            defaultValue={draft[name] ?? ""}
+            required
+            maxLength={150}
+            name={name}
+          />
         </label>
       ))}
       <Quantity max={2147483647} />
       <label>
         희망 방식
-        <select name="kind">
+        <select name="kind" defaultValue={kind === "rent" ? "rent" : "buy"}>
           <option value="buy">구매</option>
           <option value="rent">대여</option>
         </select>
       </label>
-      <Day label="필요 기한" name="deadline" />
+      <Day min={today} label="필요 기한" name="deadline" />
       <Note title="상세 요청 내용 · 소속 기업이 있는 회원에게 공개됩니다" />
     </Submit>
   );
 }
-export function Proposal({ need, stocks }: { need: Need; stocks: Stock[] }) {
-  const options = stocks.filter((s) => s[need.kind]);
+export function Proposal({
+  today,
+  need,
+  options,
+}: {
+  today: string;
+  need: Need;
+  options: ReturnType<typeof supplyOptions>;
+}) {
   const [id, select] = useState("");
+  const [delivery, setDelivery] = useState("");
   const stock = options.find((s) => s.id === id);
   if (!options.length)
-    return <a href="/inventory/new">거래 가능한 재고를 먼저 등록하세요 →</a>;
+    return (
+      <a href="/inventory/new">추가로 제안할 재고가 없습니다. 재고 등록 →</a>
+    );
   return (
     <Submit action="offer" fields={{ id: need.id }} label="공급 제안 등록">
       <label className="wide">
         공급할 자사 재고
-        <select required name="stock" onChange={(e) => select(e.target.value)}>
+        <select
+          required
+          name="stock"
+          value={id}
+          onChange={(e) => select(e.target.value)}
+        >
           <option value="">부품 선택</option>
           {options.map((s) => (
             <option key={s.id} value={s.id}>
+              {s.matches ? "[품번 일치] " : ""}
               {s.label} · {s.qty}개
             </option>
           ))}
         </select>
       </label>
-      <Quantity max={Math.min(need.qty, stock?.qty ?? need.qty)} />
+      {stock && (
+        <p className="wide">
+          {stock.matches && stock.maker.trim() === need.maker.trim()
+            ? "품번·제조사 일치"
+            : "품번 또는 제조사가 다릅니다. 대체 사유를 메시지에 적어 주세요."}{" "}
+          등록 단가는 변경할 수 있습니다.
+        </p>
+      )}
+      <Quantity key={id} max={Math.min(need.qty, stock?.qty ?? need.qty)} />
       <label>
         {need.kind === "buy" ? "판매" : "일일 대여"} 단가 (원)
-        <input required name="price" type="number" min={1} max={2147483647} />
+        <input
+          key={id}
+          defaultValue={stock?.price ?? ""}
+          required
+          name="price"
+          type="number"
+          min={1}
+          max={2147483647}
+        />
       </label>
-      <Day name="delivery" label="공급 가능일" max={need.deadline} />
-      {need.kind === "rent" && <Day name="ends" label="대여 종료일" />}
+      <Day
+        min={today}
+        name="delivery"
+        onChange={setDelivery}
+        label="공급 가능일"
+        max={need.deadline}
+      />
+      {need.kind === "rent" && (
+        <Day name="ends" min={delivery || today} label="대여 종료일" />
+      )}
       <Note title="제안 메시지" />
       <p className="wide">상대가 수락하면 즉시 승인되고 재고가 차감됩니다.</p>
     </Submit>

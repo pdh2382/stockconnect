@@ -15,7 +15,7 @@ export default async function Search({
     region: get("region"),
     kind: get("kind"),
   };
-  const { rows } = await market<Listing>("search", filters);
+  const { rows, manage } = await market<Listing>("search", filters);
   return (
     <>
       <h1>부품 검색</h1>
@@ -59,12 +59,35 @@ export default async function Search({
         <h2>
           공급 재고 {rows.length}건 {rows.length === 100 ? "(상위 100건)" : ""}
         </h2>
-        <Link href="/search">조건 초기화</Link>
+        <div className="actions">
+          {manage && rows.length > 0 && (
+            <Link
+              href={{
+                pathname: "/requests",
+                query: { ...filters, compose: "1" },
+              }}
+            >
+              긴급 요청 작성
+            </Link>
+          )}
+          <Link href="/search">조건 초기화</Link>
+        </div>
       </div>
       {!rows.length && (
         <div className="panel">
           일치하는 재고가 없습니다.{" "}
-          <Link href="/requests">긴급 조달 요청하기 →</Link>
+          {manage ? (
+            <Link
+              href={{
+                pathname: "/requests",
+                query: { ...filters, compose: "1" },
+              }}
+            >
+              긴급 조달 요청하기 →
+            </Link>
+          ) : (
+            "기업 관리자에게 요청 등록을 문의하세요."
+          )}
         </div>
       )}
       <div className="grid gap-4 md:grid-cols-2">

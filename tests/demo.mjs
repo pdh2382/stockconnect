@@ -2,7 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const mode = process.argv[2] ?? "demo";
-if (!["demo", "smoke", "browser", "concurrency"].includes(mode)) {
+if (!["demo", "smoke", "qa", "browser", "concurrency"].includes(mode)) {
   throw Error("지원하지 않는 실행 모드입니다.");
 }
 // Only the current Windows user can read these two local demo credentials.

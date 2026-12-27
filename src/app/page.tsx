@@ -39,7 +39,7 @@ export default function Home() {
     <>
       {/* Hero Section */}
       <section className="bg-linear-to-br from-slate-950 via-slate-900 to-blue-950 text-white">
-        <div className="mx-auto max-w-7xl px-6 py-14 md:py-20">
+        <div className="mx-auto max-w-7xl px-5 py-10 md:py-20">
 
           <p className="mb-5 text-sm font-semibold tracking-widest text-blue-300">
             제조기업을 위한 긴급 예비부품 조달망
@@ -51,9 +51,9 @@ export default function Home() {
             가까운 기업에서 부품을 찾으세요.
           </h1>
 
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">
+          <p className="mt-6 max-w-2xl break-keep text-lg leading-relaxed text-slate-300">
             품번으로 가용 재고와 판매·대여 가격을 비교하세요.
-            원하는 부품이 없다면 긴급 조달 요청을 등록하세요.
+            재고가 없다면 필요 기한을 올리고 여러 기업의 공급 제안을 받으세요.
 
           </p>
 
@@ -87,7 +87,7 @@ export default function Home() {
           {/* 주요 기능 버튼 */}
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
-              href="/requests"
+              href="/requests?compose=1"
               className="flex items-center gap-2 rounded-lg bg-primary px-5 py-3 font-medium hover:bg-primary-hover"
             >
               <Zap size={18} />
@@ -101,6 +101,7 @@ export default function Home() {
               <Package size={18} />
               보유 부품 등록
             </Link>
+            <Link className="self-center px-2 text-sm font-semibold text-blue-200" href="/requests?view=match">내 재고와 품번이 맞는 요청 →</Link>
           </div>
 
         </div>
@@ -110,15 +111,15 @@ export default function Home() {
       <section className="mx-auto max-w-7xl px-6 py-16">
 
         <p className="mb-2 text-sm font-semibold text-primary">
-          OUR SERVICES
+          수요 기업과 공급 기업의 이용 방법
         </p>
 
         <h2 className="text-3xl font-bold">
-          StockConnect의 주요 기능
+          설비 복구에 필요한 부품을 연결합니다
         </h2>
 
         <p className="mt-3 text-muted">
-          부품 검색부터 기업 간 거래까지, 하나의 플랫폼에서.
+          수요 기업은 납기와 비용을 비교하고, 공급 기업은 유휴 재고를 판매하거나 대여할 수 있습니다.
         </p>
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

@@ -46,6 +46,7 @@ try {
     p.setDefaultNavigationTimeout(55000);
     if (!demo) p.on("dialog", (d) => d.accept());
     p.on("pageerror", (err) => console.log("browser error", err.name));
+    const loginStart = Date.now();
     await visit(p, "/");
     assert.ok(await p.locator("main h1").isVisible());
     await visit(p, "/search");
@@ -59,10 +60,23 @@ try {
       .first()
       .waitFor();
     pages.push(p);
-    console.log("authenticated", i + 1);
+    console.log("authenticated", i + 1, Date.now() - loginStart);
   }
   const [supplier, buyer] = pages;
-  if (demo || smoke) {
+  if (process.argv.includes("--qa")) {
+    await (
+      await import("./qa.mjs")
+    ).inspect({
+      buyer,
+      supplier,
+      visit,
+      loginAgain: async () => {
+        await buyer.locator("input[type=email]").fill(accounts[1].email);
+        await buyer.locator("input[type=password]").fill(accounts[1].pass);
+        await buyer.locator("form button[type=submit]").click();
+      },
+    });
+  } else if (demo || smoke) {
     await visit(supplier, "/inventory");
     await visit(buyer, "/search?q=DEMO-6205");
     await buyer.locator("a.result").first().waitFor();
@@ -73,7 +87,13 @@ try {
       );
   } else {
     const find = async () => {
-      await visit(buyer, "/search?q=DEMO-6205&region=경기");
+      await visit(buyer, "/");
+      await buyer.locator("main input[name=q]").fill("DEMO-6205");
+      await buyer.locator("main form button").click();
+      await buyer.locator("a.result").nth(1).waitFor();
+      await buyer.locator("[name=region]").fill("경기");
+      await buyer.locator("main form button").click();
+      await buyer.waitForURL(/region=.+&kind=/);
       const link = buyer
         .locator("a.result")
         .filter({ hasText: "해솔정밀" })
@@ -119,6 +139,7 @@ try {
     const initial = await stock();
     console.log("stock", initial);
     for (const rental of [false, true]) {
+      const started = Date.now();
       const note = stamp + (rental ? " 대여" : " 구매");
       await find();
       const form = buyer.locator("form.fields");
@@ -132,9 +153,12 @@ try {
       await buyer.waitForURL("**/transactions");
       const out = buyer.locator("article").filter({ hasText: note });
       await out.getByText("요청 대기").waitFor();
+      console.log("request ms", Date.now() - started);
+      const approvalStart = Date.now();
       await visit(supplier, "/transactions?tab=received");
       const incoming = supplier.locator("article").filter({ hasText: note });
       await submit(supplier, btn(incoming, "승인"));
+      console.log("approve ms", Date.now() - approvalStart);
       await buyer.reload({ waitUntil: "domcontentloaded" });
       await out
         .getByText(rental ? "대여 승인" : "승인", { exact: true })
@@ -155,8 +179,14 @@ try {
         .waitFor();
       console.log(rental ? "B return OK" : "A purchase OK");
     }
-    await visit(buyer, "/requests");
-    await buyer.locator("summary").first().click();
+    const requested = Date.now();
+    await visit(buyer, "/search?q=DEMO-6205-2RS&region=제주");
+    await buyer.getByText("긴급 조달 요청하기", { exact: false }).click();
+    await buyer.locator("[name=deadline]").waitFor();
+    assert.equal(
+      await buyer.locator("[name=code]").inputValue(),
+      "DEMO-6205-2RS",
+    );
     const req = buyer.locator("form.fields").first();
     for (const [name, value] of Object.entries({
       title: stamp,
@@ -169,7 +199,9 @@ try {
     }))
       await req.locator("[name=" + name + "]").fill(value);
     await submit(buyer, btn(req, "긴급 요청 등록"));
-    await visit(supplier, "/requests");
+    console.log("urgent ms", Date.now() - requested);
+    const supplyStart = Date.now();
+    await visit(supplier, "/requests?view=match");
     const card = (p) => p.locator("article").filter({ hasText: stamp });
     await card(supplier).locator("summary").click();
     const offer = card(supplier);
@@ -178,10 +210,12 @@ try {
       .filter({ hasText: "DEMO-6205" })
       .getAttribute("value");
     await offer.locator("select").selectOption(id);
+    assert.equal(await offer.locator("[name=price]").inputValue(), "12500");
     await offer.locator("[name=price]").fill("12000");
     await offer.locator("[name=delivery]").fill(day(1));
     await offer.locator("textarea").fill("[시연] 출고 가능");
     await submit(supplier, btn(offer, "공급 제안 등록"));
+    console.log("offer ms", Date.now() - supplyStart);
     await buyer.reload();
     await submit(buyer, btn(card(buyer), "수락"));
     await buyer.waitForURL("**/transactions");
@@ -201,8 +235,8 @@ try {
     e.message.split("\n")[0],
     e.stack
       .split("\n")
-      .filter((s) => s.includes("browser.mjs:"))
-      .slice(-1),
+      .filter((s) => s.includes("browser.mjs:") || s.includes("qa.mjs:"))
+      .slice(0, 2),
   );
   process.exitCode = 1;
 } finally {

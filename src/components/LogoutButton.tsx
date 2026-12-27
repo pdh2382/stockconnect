@@ -15,7 +15,7 @@ export default function LogoutButton() {
     setLoading(true);
 
     try {
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope: "local" });
 
       if (error) {
         throw error;
@@ -35,7 +35,7 @@ export default function LogoutButton() {
     <button
       onClick={handleLogout}
       disabled={loading}
-      className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-secondary hover:bg-background disabled:opacity-50"
+      className="flex items-center gap-2 rounded-lg border border-border px-2 sm:px-4 py-2 text-sm font-medium text-secondary hover:bg-background disabled:opacity-50"
     >
       <LogOut size={16} />
       {loading ? "로그아웃 중..." : "로그아웃"}

@@ -66,6 +66,7 @@ export default function InventoryDetailsForm({
   const [description, setDescription] =
     useState(part?.description ?? "");
 
+  const [simpleSpec,setSimpleSpec]=useState("");
   const [specifications, setSpecifications] =
     useState(
       JSON.stringify(part?.specifications ?? {}, null, 2)
@@ -180,6 +181,7 @@ const [rentalPrice, setRentalPrice] = useState(
       }
 
       parsedSpecs = parsed;
+      if(!part && simpleSpec.trim()) parsedSpecs["규격 메모"]=simpleSpec.trim();
     } catch {
       setError("세부 규격을 올바른 JSON 형식으로 입력해 주세요.");
       return;
@@ -214,10 +216,6 @@ const { error: rpcError } = inventory
     });
     
     if (rpcError) {
-  console.error(
-    "Inventory operation failed:",
-    JSON.stringify(rpcError, null, 2)
-  );
 
   if (rpcError.code === "23505") {
     setError("이미 등록된 재고입니다.");
@@ -344,6 +342,8 @@ const { error: rpcError } = inventory
             />
           </label>
 
+          {!part && <label className="space-y-2 md:col-span-2 text-sm font-medium">규격 메모 (선택)<input className={inputClass} placeholder="예) 내경 25 mm, 외경 52 mm, 양면 고무 씰" value={simpleSpec} maxLength={500} onChange={e=>setSimpleSpec(e.target.value)}/></label>}
+          <details className="md:col-span-2" open={!!part}><summary className="cursor-pointer text-sm font-medium">{part?"등록 규격":"고급 규격 입력 (JSON)"}</summary>
           <label className="space-y-2 md:col-span-2">
             <span className="text-sm font-medium">
               세부 규격 (JSON)
@@ -356,9 +356,9 @@ const { error: rpcError } = inventory
               readOnly={!!part}
             />
             <span className="block text-xs text-muted">
-              입력할 규격이 없다면 빈 객체를 유지하세요.
+              입력할 규격이 없다면 그대로 두세요. 규격 메모는 같은 이름의 항목보다 우선합니다.
             </span>
-          </label>
+          </label></details>
 
         </div>
       </section>
@@ -410,7 +410,7 @@ const { error: rpcError } = inventory
         </div>
 
         <p className="mt-4 text-sm text-muted">
-          전체 보유 수량은 외부 기업에 공개되지 않습니다.
+          전체 수량은 비공개입니다. 대여 중이거나 자사에 필요한 수량을 뺀 만큼만 거래 가능 수량으로 입력하세요. 0개면 검색에 노출되지 않습니다.
         </p>
 
       </section>

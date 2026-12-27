@@ -150,6 +150,23 @@ await login(6);
 assert.equal((await rpc("requests"))[0].proposals, null);
 await login(4);
 const accept = { id: need, offer: (await rpc("requests"))[0].proposals[0].id };
+// An intervening stock change must roll back the close and offer updates.
+await login(5);
+await query("select public.update_inventory($1,6,1,true,true,1300,100)", [
+  stock,
+]);
+await login(4);
+await assert.rejects(rpc("accept", accept), /거래 가능한 수량/);
+const unchanged = (await rpc("requests"))[0];
+assert.equal(unchanged.closed, false);
+assert.equal(unchanged.proposals[0].status, "waiting");
+assert.ok(!(await rpc("transactions")).some((d) => d.need === need));
+await login(5);
+await counts(6, 1);
+await query("select public.update_inventory($1,6,3,true,true,1300,100)", [
+  stock,
+]);
+await login(4);
 await rpc("accept", accept);
 await assert.rejects(rpc("accept", accept));
 assert.equal((await rpc("transactions"))[0].need, need);

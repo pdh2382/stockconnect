@@ -45,16 +45,16 @@ export default async function Header() {
     <header className="border-b border-border bg-surface">
 
       {/* 상단 헤더 */}
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-6 sm:py-5">
 
         {/* 로고 */}
-        <Link href="/" className="flex items-center gap-3">
+        <Link href="/" className="flex items-center gap-1 sm:gap-3">
           <div className="rounded-lg bg-primary p-2.5 text-white">
             <Boxes size={26} />
           </div>
 
           <div>
-            <span className="text-xl font-bold">
+            <span className="text-base sm:text-xl font-bold">
               StockConnect
             </span>
 
@@ -65,13 +65,13 @@ export default async function Header() {
         </Link>
 
         {/* 인증 상태에 따른 버튼 */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 sm:gap-3">
 
           {user ? (
             <>
               <Link
                 href="/company"
-                className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-secondary hover:bg-background"
+                className="flex items-center gap-1 rounded-lg px-1 sm:px-4 py-2 text-sm font-medium text-secondary hover:bg-background"
               >
                 <CircleUser size={18} />
                 내 기업
@@ -83,14 +83,14 @@ export default async function Header() {
             <>
               <Link
                 href="/login"
-                className="rounded-lg px-4 py-2 text-sm font-medium text-secondary hover:bg-background"
+                className="rounded-lg px-2 sm:px-4 py-2 text-sm font-medium text-secondary hover:bg-background"
               >
                 로그인
               </Link>
 
               <Link
                 href="/signup"
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-primary-hover"
+                className="rounded-lg bg-primary px-2 sm:px-4 py-2 text-sm font-medium text-white transition hover:bg-primary-hover"
               >
                 기업 등록
               </Link>
