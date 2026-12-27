@@ -1,0 +1,195 @@
+import { chromium } from "playwright-core";
+import { spawn } from "node:child_process";
+import assert from "node:assert/strict";
+import { setTimeout as pause } from "node:timers/promises";
+let input = "";
+for await (const chunk of process.stdin) input += chunk;
+const accounts = JSON.parse(input);
+const host = "http://127.0.0.1:3477";
+const server = spawn(
+  process.execPath,
+  [
+    "node_modules/next/dist/bin/next",
+    "start",
+    "--hostname",
+    "127.0.0.1",
+    "-p",
+    "3477",
+  ],
+  { stdio: ["ignore", "pipe", "ignore"] },
+);
+let browser;
+try {
+  await new Promise((resolve, reject) => {
+    server.stdout.on("data", (chunk) => {
+      if (/ready/i.test(chunk.toString())) resolve();
+    });
+    server.once("exit", () => reject(Error("Start failed")));
+    setTimeout(() => reject(Error("Startup timed out")), 12000).unref();
+  });
+  browser = await chromium.launch({ channel: "chrome", headless: true });
+  const pages = [];
+  const visit = async (p, path) => {
+    console.log("visit", path);
+    await p.goto(host + path, { waitUntil: "commit" });
+    if (path !== "/search")
+      await p.locator("main h1,main form,main article").first().waitFor();
+    await pause(650);
+  };
+  for (const [i, account] of accounts.entries()) {
+    const p = await browser.newPage({
+      viewport: { width: i ? 390 : 1366, height: 900 },
+    });
+    p.setDefaultTimeout(25000);
+    p.setDefaultNavigationTimeout(55000);
+    p.on("dialog", (d) => d.accept());
+    p.on("pageerror", (err) => console.log("browser error", err.name));
+    await visit(p, "/");
+    assert.ok(await p.locator("main h1").isVisible());
+    await visit(p, "/search");
+    await p.waitForURL("**/login");
+    await p.locator("input[type=email]").fill(account.email);
+    await p.locator("input[type=password]").fill(account.pass);
+    await p.locator("form button[type=submit]").click();
+    await p.waitForURL("**/company");
+    await p
+      .getByText(i ? "온결모션" : "해솔정밀", { exact: false })
+      .first()
+      .waitFor();
+    pages.push(p);
+    console.log("authenticated", i + 1);
+  }
+  const [supplier, buyer] = pages;
+  const find = async () => {
+    await visit(buyer, "/search?q=DEMO-6205&region=경기");
+    const link = buyer
+      .locator("a.result")
+      .filter({ hasText: "해솔정밀" })
+      .first();
+    await link.waitFor();
+    assert.equal(
+      await buyer.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+    await link.click();
+    await buyer.locator("[name=qty]").waitFor();
+  };
+  const stock = async () => {
+    await visit(supplier, "/inventory?q=DEMO-6205");
+    const row = supplier
+      .locator("tbody tr")
+      .filter({ hasText: "DEMO-6205" })
+      .first();
+    await row.waitFor();
+    return (await row.locator("td").allTextContents())
+      .slice(1, 3)
+      .map((x) => parseInt(x, 10));
+  };
+  const submit = async (p, loc) => {
+    const response = p.waitForResponse(
+      (r) => r.url().endsWith("/rpc/market") && r.request().method() === "POST",
+    );
+    await loc.click();
+    const res = await response;
+    if (!res.ok())
+      throw Error("Market RPC " + res.status() + " " + (await res.json()).code);
+    await pause(650);
+  };
+  const stamp = "[시연] 테스트 " + Date.now();
+  const day = (offset) =>
+    new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+  const btn = (root, name) => root.getByRole("button", { name, exact: true });
+  const initial = await stock();
+  console.log("stock", initial);
+  for (const rental of [false, true]) {
+    const note = stamp + (rental ? " 대여" : " 구매");
+    await find();
+    const form = buyer.locator("form.fields");
+    if (rental) {
+      await form.locator("select").selectOption("rent");
+      await form.locator("[name=starts]").fill(day(1));
+      await form.locator("[name=ends]").fill(day(2));
+    }
+    await form.locator("textarea").fill(note);
+    await submit(buyer, form.locator("button"));
+    await buyer.waitForURL("**/transactions");
+    const out = buyer.locator("article").filter({ hasText: note });
+    await out.getByText("요청 대기").waitFor();
+    await visit(supplier, "/transactions?tab=received");
+    const incoming = supplier.locator("article").filter({ hasText: note });
+    await submit(supplier, btn(incoming, "승인"));
+    await buyer.reload({ waitUntil: "domcontentloaded" });
+    await out
+      .getByText(rental ? "대여 승인" : "승인", { exact: true })
+      .waitFor();
+    assert.deepEqual(await stock(), [
+      initial[0] - 1,
+      initial[1] - (rental ? 2 : 1),
+    ]);
+    await visit(supplier, "/transactions");
+    await submit(supplier, btn(incoming, rental ? "반납 확인" : "거래 완료"));
+    assert.deepEqual(
+      await stock(),
+      initial.map((n) => n - 1),
+    );
+    await buyer.reload();
+    await out
+      .getByText(rental ? "반납 완료" : "완료", { exact: true })
+      .waitFor();
+    console.log(rental ? "B return OK" : "A purchase OK");
+  }
+  await visit(buyer, "/requests");
+  await buyer.locator("summary").first().click();
+  const req = buyer.locator("form.fields").first();
+  for (const [name, value] of Object.entries({
+    title: stamp,
+    part: "베어링",
+    code: "DEMO-6205-2RS",
+    maker: "[시연] 온결모션",
+    region: "경기",
+    deadline: day(3),
+    note: "[시연] 설비 보수용",
+  }))
+    await req.locator("[name=" + name + "]").fill(value);
+  await submit(buyer, btn(req, "긴급 요청 등록"));
+  await visit(supplier, "/requests");
+  const card = (p) => p.locator("article").filter({ hasText: stamp });
+  await card(supplier).locator("summary").click();
+  const offer = card(supplier);
+  const id = await offer
+    .locator("option")
+    .filter({ hasText: "DEMO-6205" })
+    .getAttribute("value");
+  await offer.locator("select").selectOption(id);
+  await offer.locator("[name=price]").fill("12000");
+  await offer.locator("[name=delivery]").fill(day(1));
+  await offer.locator("textarea").fill("[시연] 출고 가능");
+  await submit(supplier, btn(offer, "공급 제안 등록"));
+  await buyer.reload();
+  await submit(buyer, btn(card(buyer), "수락"));
+  await buyer.waitForURL("**/transactions");
+  await buyer
+    .locator("article")
+    .filter({ hasText: stamp + " ·" })
+    .getByText("승인", { exact: true })
+    .waitFor();
+  assert.deepEqual(
+    await stock(),
+    initial.map((n) => n - 2),
+  );
+  console.log("C offer acceptance OK");
+} catch (e) {
+  console.error(
+    e.message.split("\n")[0],
+    e.stack
+      .split("\n")
+      .filter((s) => s.includes("browser.mjs:"))
+      .slice(-1),
+  );
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  server.kill();
+}
