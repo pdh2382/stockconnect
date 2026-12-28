@@ -5,8 +5,11 @@ import { setTimeout as pause } from "node:timers/promises";
 const demo = process.argv.includes("--demo"),
   smoke = process.argv.includes("--smoke");
 let input = "";
-for await (const chunk of process.stdin) input += chunk;
-const accounts = JSON.parse(input);
+if (!process.argv.includes("--public")) {
+  for await (const chunk of process.stdin) input += chunk;
+}
+const publicOnly = process.argv.includes("--public");
+const accounts = publicOnly ? [] : JSON.parse(input);
 const host = "http://127.0.0.1:3477";
 const server = spawn(
   process.execPath,
@@ -30,6 +33,27 @@ try {
     setTimeout(() => reject(Error("Startup timed out")), 12000).unref();
   });
   browser = await chromium.launch({ channel: "chrome", headless: !demo });
+  if (publicOnly) {
+    const page = await browser.newPage();
+    for (const width of [390, 1366]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of ["/", "/login", "/signup"]) {
+        await page.goto(host + path);
+        await page.locator("main h1").waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+        const name = path.slice(1) || "landing";
+        await page.screenshot({ path: "coverage/qa/release/"+name+width+".png", fullPage: true });
+        console.log(name, width);
+      }
+    }
+    for (const path of ["/dashboard", "/inventory", "/requests", "/transactions", "/search?q=DEMO-6205"]) {
+      await page.goto(host + path);
+      await page.waitForURL(url => url.pathname === "/login");
+      await page.locator("input[type=email]").waitFor();
+      if (path.includes("?")) assert.equal(new URL(page.url()).searchParams.get("next")?.startsWith(path), true);
+      console.log("protected", path);
+    }
+  } else {
   const pages = [];
   const visit = async (p, path) => {
     console.log("visit", path);
@@ -229,6 +253,7 @@ try {
       initial.map((n) => n - 2),
     );
     console.log("C offer acceptance OK");
+  }
   }
 } catch (e) {
   console.error(

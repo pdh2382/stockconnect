@@ -74,6 +74,7 @@ export default async function CompanyPage() {
 
       <div className="mb-8">
         <h1 className="text-3xl font-bold">내 기업</h1>
+        <Link className="inline-block rounded-lg bg-primary px-5 py-3 font-bold text-white" href="/dashboard">기업 대시보드 →</Link>
         <p className="mt-2 text-muted">
           소속 기업 및 계정 정보를 확인하세요.
         </p>

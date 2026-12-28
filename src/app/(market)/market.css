@@ -33,7 +33,7 @@
   border-radius: 14px;
   padding: 24px;
   margin: 18px 0;
-  box-shadow: 0 3px 9px #14274704;
+  box-shadow: 0 3px 9px #1024420a;
 }
 .market .compose {
   background: #edf4ff;
@@ -192,3 +192,7 @@
     padding: 10px 12px;
   }
 }
+
+.market .result:hover { border-color: var(--primary); background: #f8fbff; }
+.market .filters { border-top: 3px solid var(--primary); }
+.market article.panel > .bar:first-child { border-bottom: 1px solid var(--border); padding-bottom: 12px; }

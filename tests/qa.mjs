@@ -1,9 +1,11 @@
 ﻿import assert from "node:assert/strict";
 export async function inspect({ buyer, supplier, visit, loginAgain }) {
-  const stage = "after";
+  const stage = "release";
   for (const width of [390, 1366]) {
     for (const [name, path, p = buyer] of [
       ["home", "/"],
+      ["dashboard", "/dashboard"],
+      ["supplier", "/dashboard", supplier],
       ["search", "/search?q=DEMO-6205"],
       ["empty", "/search?q=DEMO-Z999&region=경기&kind=rent"],
       ["requests", "/requests", supplier],

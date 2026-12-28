@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   Boxes,
+  LayoutDashboard,
   Search,
   Zap,
   Package,
@@ -102,8 +103,9 @@ export default async function Header() {
 
       {/* 내비게이션 */}
       <div className="border-t border-border">
-        <nav className="mx-auto flex max-w-7xl items-center justify-between gap-1 px-3 sm:justify-start sm:gap-8 sm:px-6">
+        <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-1 px-3 sm:justify-start sm:gap-8 sm:px-6">
 
+          {user && <Link href="/dashboard" className="flex items-center gap-2 text-xs font-bold text-primary sm:text-sm"><LayoutDashboard className="hidden sm:block" size={18} />대시보드</Link>}
           {navigation.map((item) => {
             const Icon = item.icon;
 

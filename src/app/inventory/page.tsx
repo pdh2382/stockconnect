@@ -142,7 +142,7 @@ export default async function InventoryPage({
 
   // 5. 화면 렌더링
   return (
-    <section className="mx-auto max-w-6xl px-6 py-12">
+    <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
 
       {/* 페이지 제목 */}
       <div className="mb-8 flex flex-wrap items-center

@@ -50,9 +50,9 @@ export default function LoginPage() {
     "w-full rounded-lg border border-border px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-blue-100";
 
   return (
-    <section className="flex justify-center px-6 py-16">
+    <section className="flex justify-center bg-linear-to-b from-blue-50 to-background px-4 py-10 sm:py-16">
 
-      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 shadow-sm">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-blue-950/5 sm:p-8">
 
         {/* 페이지 소개 */}
         <div className="mb-8 text-center">

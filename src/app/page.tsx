@@ -22,7 +22,7 @@ const features = [
   },
   {
     title: "재고 공유",
-    description: "보유 중인 예비부품을 등록하고 다른 기업과 공유하세요.",
+    description: "유휴 재고를 등록하고 품번이 맞는 긴급 요청에 공급을 제안하세요.",
     icon: Package,
     href: "/inventory",
   },
@@ -38,7 +38,7 @@ export default function Home() {
   return (
     <>
       {/* Hero Section */}
-      <section className="bg-linear-to-br from-slate-950 via-slate-900 to-blue-950 text-white">
+      <section className="hero-grid text-white">
         <div className="mx-auto max-w-7xl px-5 py-10 md:py-20">
 
           <p className="mb-5 text-sm font-semibold tracking-widest text-blue-300">
@@ -53,7 +53,7 @@ export default function Home() {
 
           <p className="mt-6 max-w-2xl break-keep text-lg leading-relaxed text-slate-300">
             품번으로 가용 재고와 판매·대여 가격을 비교하세요.
-            재고가 없다면 필요 기한을 올리고 여러 기업의 공급 제안을 받으세요.
+            품절이라면 긴급 요청을 올려 공급사를 찾으세요. 남는 재고는 다른 기업에 판매하거나 대여할 수 있습니다.
 
           </p>
 

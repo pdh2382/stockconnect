@@ -19,8 +19,8 @@ export default async function Search({
   return (
     <>
       <h1>부품 검색</h1>
-      <p>다른 기업이 지금 공급할 수 있는 부품을 비교하세요.</p>
-      <form className="panel filters" action="/search">
+      <p>다른 기업의 가용 수량과 구매·대여 단가를 비교하세요.</p>
+      <form aria-label="부품 검색 필터" className="panel filters" action="/search">
         <label>
           부품 검색
           <input

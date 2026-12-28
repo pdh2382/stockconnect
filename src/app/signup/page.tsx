@@ -42,7 +42,7 @@ export default function SignupPage() {
         });
 
       if (signupError) {
-        setError(signupError.message);
+        setError("가입을 완료하지 못했습니다. 이메일과 비밀번호 조건을 확인한 뒤 다시 시도해 주세요.");
         return;
       }
 
@@ -65,9 +65,9 @@ export default function SignupPage() {
     "w-full rounded-lg border border-border px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-blue-100";
 
   return (
-    <section className="flex justify-center px-6 py-16">
+    <section className="flex justify-center bg-linear-to-b from-blue-50 to-background px-4 py-10 sm:py-16">
 
-      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 shadow-sm">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-blue-950/5 sm:p-8">
 
         {/* 페이지 소개 */}
         <div className="mb-8 text-center">

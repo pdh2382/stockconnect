@@ -10,7 +10,7 @@
 
   --surface: #FFFFFF;
   --border: #E2E8F0;
-  --muted: #64748B;
+  --muted: #52657C;
 
   --success: #16A34A;
   --warning: #F59E0B;
@@ -50,3 +50,21 @@ button {
 button:disabled {
   cursor: not-allowed;
 }
+.hero-grid {
+  background: linear-gradient(105deg,#071931 15%,#092042ed 52%,#15458688),
+    repeating-linear-gradient(90deg,#335589 0 1px,transparent 1px 42px),
+    repeating-linear-gradient(#335589 0 1px,#102e59 1px 42px);
+}
+@layer base {
+  body { word-break: keep-all; overflow-wrap: anywhere; }
+  h1, h2 { letter-spacing: -.035em; }
+  :focus-visible { outline: 3px solid #3981ee; outline-offset: 3px; }
+  input, select, textarea { accent-color: var(--primary); }
+  main form :is(input,select,textarea):focus { box-shadow: 0 0 0 3px #2563eb20; }
+  main table { font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background-color: #f1f6ff; }
+  main :is(button,a) { transition: background-color .15s, border-color .15s; }
+}
+.market article:target { scroll-margin-top: 20px; outline: 2px solid var(--primary); }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

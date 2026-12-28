@@ -1,3 +1,4 @@
+import FocusRefresh from "@/components/FocusRefresh";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -23,6 +24,7 @@ export default function RootLayout({
 
         <Suspense fallback={<div aria-hidden="true" className="min-h-28 border-b border-border bg-surface" />}>
           <Header />
+          <FocusRefresh />
         </Suspense>
 
         <main className="flex-1">
