@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/inventory-validation.test.mjs tests/supply.test.mjs && node tests/market.mjs",
+    "test": "node --test tests/inventory-validation.test.mjs tests/supply.test.mjs && node tests/market.mjs && node tests/inventory-upgrade.mjs",
     "typecheck": "tsc --noEmit --incremental false",
     "demo": "node tests/demo.mjs",
     "smoke": "node tests/demo.mjs smoke"

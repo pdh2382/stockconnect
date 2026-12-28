@@ -139,6 +139,7 @@ export default async function EditInventoryPage({
       </div>
 
       <InventoryDetailsForm
+        key={inventory.id}
         part={part}
         inventory={inventory}
       />
