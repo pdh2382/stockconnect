@@ -56,7 +56,7 @@ npx supabase db push --remote --skip-vault --dry-run
 
 - `npm run typecheck`, `npm run lint`, `npm run build`로 정적 검사와 빌드를 실행합니다.
 - `npm test`는 입력 검증 및 메모리 내 PostgreSQL 호환 환경에서 신규 DB 전체 마이그레이션과 권한, 거래, 시드를 검증합니다. 운영 DB에 연결하지 않습니다.
-- `node tests/demo.mjs qa`는 로컬 프로덕션 빌드와 시연 계정으로 두 화면 폭에서 검색·긴급 요청 초안·규격 입력·로그아웃·재로그인을 확인합니다. 캡처는 Git에서 제외한 `coverage/qa/after`에 덮어씁니다. 외부에 공유하기 전에 화면 정보를 확인하세요.
+- `node tests/demo.mjs qa`는 로컬 프로덕션 빌드와 시연 계정으로 두 화면 폭에서 검색·긴급 요청 초안·규격 입력·로그아웃·재로그인을 확인합니다. 캡처는 Git에서 제외한 `coverage/qa/release`에 덮어씁니다. 외부에 공유하기 전에 화면 정보를 확인하세요.
 - `npm run smoke`는 빌드 이후 시연 계정으로 로그인과 조회를 검증합니다.
 - `node tests/demo.mjs browser`는 실제 시연용 거래를 만들고 베어링 2개를 소비합니다. 시작 시 최소 2개가 필요합니다.
 - `node tests/demo.mjs concurrency`는 연결된 프로젝트에서 시연 센서의 동시 승인과 반납을 검증합니다. 거래 기록이 남고 정상 종료 시 가용 수량이 복구됩니다.
@@ -64,3 +64,5 @@ npx supabase db push --remote --skip-vault --dry-run
 ## 배포
 
 기존 Vercel 프로젝트에 이 저장소와 main 브랜치, 위 두 공개 환경변수가 연결되어 있는지 확인하세요. 배포 후 로그인과 보호 페이지 이동, 두 기업의 거래를 검증하세요. 진행 결과와 제한은 [개발 보고서](DEVELOPMENT_REPORT.md)에 기록했습니다.
+
+3차 변경과 배포 체크리스트는 [릴리스 보고서](RELEASE_3.md)를 참고하세요. 빌드 후 `node tests/browser.mjs --public`으로 계정 없이 공개 화면과 보호 경로를 검사할 수 있습니다.
