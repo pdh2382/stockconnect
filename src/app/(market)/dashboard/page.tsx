@@ -48,6 +48,8 @@ export default async function Dashboard() {
     const status = { waiting:"승인 대기", approved:"승인", rejected:"거절", cancelled:"취소", done:"완료" }[d.status];
     if (recent.length < 5) recent.push([href, status, detail]);
     if (!d.outgoing && d.status === "waiting") tasks.push([href,"받은 요청 검토",detail]);
+    if (!d.outgoing && d.status === "approved" && d.kind === "buy")
+      tasks.push([href,"인도 후 거래 완료 확인",detail]);
     if (d.status === "approved" && d.kind === "rent")
       tasks.push([href,(d.outgoing ? "반납 예정 " : "반납 확인 ") + d.ends,detail]);
     if (d.outgoing && ["approved","rejected"].includes(d.status)) updates.push([href,status,detail]);

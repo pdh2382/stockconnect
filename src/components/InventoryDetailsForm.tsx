@@ -15,6 +15,7 @@ export type Part = {
 };
 
 export type Inventory = {
+  revision: string;
   id: string;
   quantity: number;
   available_quantity: number;
@@ -55,6 +56,8 @@ export default function InventoryDetailsForm({
   const router = useRouter();
   const supabase = createClient();
   const isEditing = !!inventory;
+  // A focus refresh can replace props while the original form values persist.
+  const [revision] = useState(inventory?.revision);
 
   const [name, setName] = useState(part?.name ?? "");
   const [manufacturer, setManufacturer] =
@@ -201,7 +204,8 @@ const [rentalPrice, setRentalPrice] = useState(
 };
 
 const { error: rpcError } = inventory
-  ? await supabase.rpc("update_inventory", {
+  ? await supabase.rpc("update_inventory_checked", {
+      p_revision: revision,
       p_inventory_id: inventory.id,
       ...inventoryParams,
     })

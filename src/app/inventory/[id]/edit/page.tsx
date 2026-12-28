@@ -68,6 +68,7 @@ export default async function EditInventoryPage({
     .from("inventories")
     .select(`
       id,
+      revision,
       quantity,
       available_quantity,
       is_for_sale,

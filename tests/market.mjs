@@ -72,7 +72,7 @@ assert.equal(
 );
 await assert.rejects(query("select public.delete_inventory($1)", [stock]));
 await assert.rejects(
-  query("select public.update_inventory($1,10,2,true,true,100,100)", [stock]),
+  query("select public.update_inventory_checked($1,(select revision from public.inventories where id=$1),10,2,true,true,100,100)", [stock]),
 );
 for (const p of [
   { price: 1 },
@@ -84,14 +84,39 @@ for (const p of [
 await rpc("order", order);
 await rpc("order", order);
 const [one, two] = await rpc("transactions");
+await db.exec(`reset role;
+  insert into auth.users values ('10000000-0000-0000-0000-000000000007');
+  insert into public.company_members(company_id,user_id,role)
+    select company_id,'10000000-0000-0000-0000-000000000007','member'
+    from public.company_members where user_id='10000000-0000-0000-0000-000000000005'`);
+await login(7);
+assert.equal((await rpc("transactions")).length, 2);
+for (const action of ["approve", "reject"])
+  await assert.rejects(rpc(action, { id: one.id }), /관리자만/);
+await assert.rejects(query(
+  "select public.update_inventory_checked(id,revision,10,7,true,true,500,100) from public.inventories where id=$1",
+  [stock],
+), /수정 권한/);
 await login(6);
+assert.equal((await query("select * from public.companies")).length, 1);
+assert.deepEqual(await query("select * from public.inventories"), []);
 assert.deepEqual(await rpc("transactions"), []);
 await assert.rejects(rpc("approve", { id: one.id }));
+await assert.rejects(rpc("reject", { id: one.id }));
+await assert.rejects(query("select * from sc_market.deals"));
 await login(5);
-await query("select public.update_inventory($1,10,7,true,true,1300,100)", [
+await query("select public.update_inventory_checked($1,(select revision from public.inventories where id=$1),10,7,true,true,1300,100)", [
   stock,
 ]);
+const previous = (await query("select revision from public.inventories where id=$1", [stock]))[0];
 await rpc("approve", { id: one.id });
+await assert.rejects(query(
+  "select public.update_inventory_checked($1,$2,10,7,true,true,1300,100)",
+  [stock, previous.revision],
+), /재고가 변경/);
+await assert.rejects(query("select public.update_inventory($1,10,7,true,true,1300,100)", [stock]),
+  { code: "42501" });
+console.log("stale edit and legacy write blocked");
 await counts(6, 3);
 for (const t of [one, two]) await assert.rejects(rpc("approve", { id: t.id }));
 await rpc("reject", { id: two.id });
@@ -117,7 +142,7 @@ await login(5);
 await rpc("approve", { id });
 await counts(6, 1);
 await assert.rejects(
-  query("select public.update_inventory($1,6,6,true,true,1300,100)", [stock]),
+  query("select public.update_inventory_checked($1,(select revision from public.inventories where id=$1),6,6,true,true,1300,100)", [stock]),
 );
 await assert.rejects(query("select public.delete_inventory($1)", [stock]));
 await rpc("finish", { id });
@@ -148,11 +173,20 @@ await rpc("offer", {
 });
 await login(6);
 assert.equal((await rpc("requests"))[0].proposals, null);
+const alternative = (await query(
+  "select public.register_inventory('모터','SC1','Maker','모터',3,3,true,false,1400,null) id",
+))[0].id;
+await rpc("offer", {
+  id: need, stock: alternative, qty: 2, price: 1400, delivery: starts, note: "배송",
+});
+await login(5);
+assert.equal((await rpc("requests"))[0].proposals.length, 1);
 await login(4);
+assert.deepEqual((await rpc("requests"))[0].proposals.map(f => f.price), [1250, 1400]);
 const accept = { id: need, offer: (await rpc("requests"))[0].proposals[0].id };
 // An intervening stock change must roll back the close and offer updates.
 await login(5);
-await query("select public.update_inventory($1,6,1,true,true,1300,100)", [
+await query("select public.update_inventory_checked($1,(select revision from public.inventories where id=$1),6,1,true,true,1300,100)", [
   stock,
 ]);
 await login(4);
@@ -163,11 +197,14 @@ assert.equal(unchanged.proposals[0].status, "waiting");
 assert.ok(!(await rpc("transactions")).some((d) => d.need === need));
 await login(5);
 await counts(6, 1);
-await query("select public.update_inventory($1,6,3,true,true,1300,100)", [
+await query("select public.update_inventory_checked($1,(select revision from public.inventories where id=$1),6,3,true,true,1300,100)", [
   stock,
 ]);
 await login(4);
 await rpc("accept", accept);
+const offers = (await rpc("requests"))[0].proposals;
+assert.deepEqual(offers.map(f => f.status), ["accepted", "rejected"]);
+await assert.rejects(rpc("accept", { id: need, offer: offers[1].id }));
 await assert.rejects(rpc("accept", accept));
 assert.equal((await rpc("transactions"))[0].need, need);
 await login(5);

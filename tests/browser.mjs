@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 import { setTimeout as pause } from "node:timers/promises";
 const demo = process.argv.includes("--demo"),
   smoke = process.argv.includes("--smoke");
+const manual = process.argv.includes("--manual");
 let input = "";
-if (!process.argv.includes("--public")) {
+if (!manual && !process.argv.includes("--public")) {
   for await (const chunk of process.stdin) input += chunk;
 }
 const publicOnly = process.argv.includes("--public");
-const accounts = publicOnly ? [] : JSON.parse(input);
+const accounts = publicOnly ? [] : manual ? [null, null] : JSON.parse(input);
 const host = "http://127.0.0.1:3477";
 const server = spawn(
   process.execPath,
@@ -32,7 +33,7 @@ try {
     server.once("exit", () => reject(Error("Start failed")));
     setTimeout(() => reject(Error("Startup timed out")), 12000).unref();
   });
-  browser = await chromium.launch({ channel: "chrome", headless: !demo });
+  browser = await chromium.launch({ channel: "chrome", headless: !demo && !manual });
   if (publicOnly) {
     const page = await browser.newPage();
     for (const width of [390, 1366]) {
@@ -46,7 +47,9 @@ try {
         console.log(name, width);
       }
     }
-    for (const path of ["/dashboard", "/inventory", "/requests", "/transactions", "/search?q=DEMO-6205"]) {
+    for (const path of ["/dashboard", "/company", "/inventory", "/inventory/new",
+      "/inventory/00000000-0000-0000-0000-000000000001/edit", "/requests", "/transactions",
+      "/search/00000000-0000-0000-0000-000000000001", "/search?q=DEMO-6205"]) {
       await page.goto(host + path);
       await page.waitForURL(url => url.pathname === "/login");
       await page.locator("input[type=email]").waitFor();
@@ -75,19 +78,30 @@ try {
     assert.ok(await p.locator("main h1").isVisible());
     await visit(p, "/search");
     await p.waitForURL("**/login");
-    await p.locator("input[type=email]").fill(account.email);
-    await p.locator("input[type=password]").fill(account.pass);
-    await p.locator("form button[type=submit]").click();
-    await p.waitForURL("**/company");
+    if (manual) {
+      await p.locator("input[type=email]").waitFor();
+      await p.locator("main h1").evaluate((el, label) => el.prepend(label), i ? "온결모션 · " : "해솔정밀 · ");
+    } else {
+      await p.locator("input[type=email]").fill(account.email);
+      await p.locator("input[type=password]").fill(account.pass);
+      await p.locator("form button[type=submit]").click();
+    }
+    await p.waitForURL("**/company", { timeout: manual ? 300000 : 55000 });
     await p
       .getByText(i ? "온결모션" : "해솔정밀", { exact: false })
       .first()
       .waitFor();
     pages.push(p);
+    if (manual) await p.getByRole("heading", { name: i ? "[시연] 온결모션" : "[시연] 해솔정밀", exact: true }).waitFor();
     console.log("authenticated", i + 1, Date.now() - loginStart);
   }
   const [supplier, buyer] = pages;
-  if (process.argv.includes("--qa")) {
+  if (manual) {
+    await (await import("./qa.mjs")).inspect({ buyer, supplier, visit });
+  }
+  if (manual && !process.argv.includes("--trade-demo")) {
+    console.log("Read-only inspection complete");
+  } else if (process.argv.includes("--qa")) {
     await (
       await import("./qa.mjs")
     ).inspect({
@@ -162,6 +176,8 @@ try {
     const btn = (root, name) => root.getByRole("button", { name, exact: true });
     const initial = await stock();
     console.log("stock", initial);
+    assert.ok(initial[1] >= 2);
+    console.log(stamp);
     for (const rental of [false, true]) {
       const started = Date.now();
       const note = stamp + (rental ? " 대여" : " 구매");
@@ -181,9 +197,20 @@ try {
       const approvalStart = Date.now();
       await visit(supplier, "/transactions?tab=received");
       const incoming = supplier.locator("article").filter({ hasText: note });
+      const dealId = await incoming.getAttribute("id");
+      const task = supplier.locator('a[href="/transactions#' + dealId + '"]');
+      if (manual) {
+        await visit(supplier, "/dashboard");
+        await task.filter({ hasText: "받은 요청 검토" }).waitFor();
+        await visit(supplier, "/transactions?tab=received");
+      }
       await submit(supplier, btn(incoming, "승인"));
       console.log("approve ms", Date.now() - approvalStart);
-      await buyer.reload({ waitUntil: "domcontentloaded" });
+      if (manual) {
+        await visit(supplier, "/dashboard");
+        await task.filter({ hasText: rental ? "반납 확인" : "인도 후 거래 완료 확인" }).waitFor();
+        await buyer.bringToFront();
+      } else await buyer.reload({ waitUntil: "domcontentloaded" });
       await out
         .getByText(rental ? "대여 승인" : "승인", { exact: true })
         .waitFor();

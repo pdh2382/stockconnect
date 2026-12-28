@@ -85,6 +85,7 @@ export async function inspect({ buyer, supplier, visit, loginAgain }) {
       .first()
       .waitFor();
   }
+  if (!loginAgain) return;
   await buyer.getByRole("button", { name: "로그아웃" }).click();
   await buyer.getByRole("link", { name: "로그인" }).first().waitFor();
   await visit(buyer, "/signup");
