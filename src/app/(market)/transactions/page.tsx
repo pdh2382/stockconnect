@@ -39,7 +39,7 @@ export default async function Transactions({
         </div>
       )}
       {visible.map((d) => (
-        <article key={d.id} className="panel">
+        <article id={d.id} key={d.id} className="panel">
           <div className="bar">
             <small>
               {d.outgoing ? "보낸 요청" : "받은 요청"} · {d.partner} ·{" "}

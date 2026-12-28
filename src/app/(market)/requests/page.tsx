@@ -1,7 +1,7 @@
-import { market, type Need, type Stock } from "@/lib/market";
+import { market, type Need, inventoryRows } from "@/lib/market";
 import { total, won } from "@/lib/pricing";
 import { Proposal, RequestForm, Submit } from "@/components/MarketForms";
-import { supplyOptions } from "@/lib/supply";
+import { supplyOptions, matchingNeeds, comparison } from "@/lib/supply";
 import Link from "next/link";
 export default async function Requests({
   searchParams,
@@ -21,34 +21,8 @@ export default async function Requests({
         ? "?view=match"
         : "",
   );
-  const { data, error } = await db
-    .from("inventories")
-    .select(
-      "id,available_quantity,is_for_sale,is_for_rent,sale_price,rental_price,parts(name,part_number,manufacturer)",
-    )
-    .gt("available_quantity", 0);
-  if (error) throw Error("재고 조회 실패");
-  const stocks: Stock[] = (data ?? []).map((s) => {
-    const p = Array.isArray(s.parts) ? s.parts[0] : s.parts;
-    return {
-      id: s.id,
-      code: p?.part_number ?? "",
-      maker: p?.manufacturer ?? "",
-      sale: s.sale_price,
-      rental: s.rental_price,
-      label: [p?.name, p?.part_number, p?.manufacturer].join(" · "),
-      qty: s.available_quantity,
-      buy: s.is_for_sale,
-      rent: s.is_for_rent,
-    };
-  });
-  const candidates = rows.filter(
-    (n) =>
-      !n.mine &&
-      !n.closed &&
-      n.days >= 0 &&
-      supplyOptions(n, stocks).some((s) => s.matches),
-  );
+  const stocks = await inventoryRows(db);
+  const candidates = matchingNeeds(rows, stocks);
   const own = rows.filter((n) => n.mine);
   const list = tab === "match" ? candidates : tab === "mine" ? own : rows;
 
@@ -105,9 +79,10 @@ export default async function Requests({
       )}
       {list.map((n) => {
         const options = n.mine ? [] : supplyOptions(n, stocks);
+        const highlights = comparison(n, today);
         const open = !n.closed && n.days >= 0;
         return (
-          <article key={n.id} className="panel">
+          <article id={n.id} key={n.id} className="panel">
             <div className="bar">
               <small>
                 {n.mine ? "우리 기업" : n.company} · {n.region} · {n.deadline}
@@ -128,10 +103,17 @@ export default async function Requests({
               </span>
             </div>
             <h2>{n.title}</h2>
-            {open && options[0]?.matches && (
-              <span className="pill accepted mr-2">
-                품번 일치 · 가용 {options[0].qty}개
-              </span>
+            {open && !n.mine && (
+              <div className="my-3 rounded-xl bg-slate-50 p-4">
+                <b>{!manage ? "관리자만 제안 가능" : options.length ? "공급 제안 가능" : "제안 가능한 재고 없음"}</b>
+                {options.filter(s => s.matches).map(s => (
+                  <p key={s.id}>
+                    품번 일치 · {s.maker} · 제조사 {s.sameMaker ? "일치" : "확인 필요"} ·
+                    가용 {s.qty}개 · {s.qty >= n.qty ? "수량 충족" : (n.qty-s.qty)+"개 부족"}
+                  </p>
+                ))}
+                {options.some(s => !s.matches) && <p>다른 품번은 대체 제안만 가능합니다. 호환성을 직접 확인하세요.</p>}
+              </div>
             )}
             <strong>
               {n.kind === "buy" ? "구매" : "대여"} · {n.part} {n.qty}개
@@ -171,6 +153,10 @@ export default async function Requests({
                   {total(f.price, f.qty, f.delivery, f.ends)}
                 </p>
                 <p>{f.note}</p>
+                <div className="actions">
+                  <span className="pill">{n.kind === "buy" ? "구매" : "대여"} · {f.qty >= n.qty ? "수량 충족" : "부분 공급"}</span>
+                  {n.mine && open && highlights(f).map(label => <span key={label} className="pill accepted">{label}</span>)}
+                </div>
                 {open && f.status === "waiting" && f.delivery < today && (
                   <p>공급 가능일이 지나 수락할 수 없습니다.</p>
                 )}
@@ -179,7 +165,7 @@ export default async function Requests({
                     <p>
                       {f.qty < n.qty && (
                         <strong className="text-red-700">
-                          요청보다 {n.qty - f.qty}개 부족합니다.{" "}
+                          요청보다 {n.qty - f.qty}개 부족합니다. 잔량은 자동 조달되지 않습니다.{" "}
                         </strong>
                       )}
                       수락하면 {f.qty}개로 거래가 승인되고 요청이 마감됩니다.
@@ -218,7 +204,7 @@ export default async function Requests({
                 )}
               </section>
             ))}
-            {open && !n.mine && manage && (
+            {open && !n.mine && manage && options.length > 0 && (
               <details className="mt-4">
                 <summary>공급 제안하기</summary>
                 <Proposal

@@ -293,7 +293,7 @@ export function Proposal({
           <option value="">부품 선택</option>
           {options.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.matches ? "[품번 일치] " : ""}
+              {s.matches ? "[품번 일치] " : "[대체 검토] "}
               {s.label} · {s.qty}개
             </option>
           ))}
@@ -301,7 +301,7 @@ export function Proposal({
       </label>
       {stock && (
         <p className="wide">
-          {stock.matches && stock.maker.trim() === need.maker.trim()
+          {stock.matches && stock.sameMaker
             ? "품번·제조사 일치"
             : "품번 또는 제조사가 다릅니다. 대체 사유를 메시지에 적어 주세요."}{" "}
           등록 단가는 변경할 수 있습니다.

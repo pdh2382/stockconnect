@@ -96,7 +96,7 @@ export async function market<T>(
   }
   const { data: member, error: membershipError } = await db
     .from("company_members")
-    .select("role")
+    .select("role,company_id")
     .eq("user_id", user.id)
     .maybeSingle();
   if (membershipError) throw Error("기업 정보를 확인할 수 없습니다.");
@@ -107,6 +107,35 @@ export async function market<T>(
     today: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10),
     rows: data as T[],
     manage: ["owner", "admin"].includes(member.role),
+    companyId: member.company_id,
     db,
   };
+}
+
+export async function inventoryRows(db: Awaited<ReturnType<typeof createClient>>) {
+  const stocks: Stock[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db
+      .from("inventories")
+      .select(
+        "id,available_quantity,is_for_sale,is_for_rent,sale_price,rental_price,parts(name,part_number,manufacturer)",
+      )
+      .order("id").range(offset, offset + 499);
+    if (error) throw Error("재고 조회 실패");
+    stocks.push(...(data ?? []).map((s) => {
+      const p = Array.isArray(s.parts) ? s.parts[0] : s.parts;
+      return {
+        id: s.id,
+        code: p?.part_number ?? "",
+        maker: p?.manufacturer ?? "",
+        sale: s.sale_price,
+        rental: s.rental_price,
+        label: [p?.name, p?.part_number, p?.manufacturer].join(" · "),
+        qty: s.available_quantity,
+        buy: s.is_for_sale,
+        rent: s.is_for_rent,
+      };
+    }));
+    if (!data || data.length < 500) return stocks;
+  }
 }
