@@ -1,3 +1,4 @@
+import ActionNotice from "@/components/ActionNotice";
 import FocusRefresh from "@/components/FocusRefresh";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -27,10 +28,14 @@ export default function RootLayout({
           <FocusRefresh />
         </Suspense>
 
+        {process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY === "local-only" && (
+          <meta name="stockconnect-environment" content="local-only" />
+        )}
         <main className="flex-1">
           {children}
         </main>
 
+        <ActionNotice />
         <Footer />
 
       </body>

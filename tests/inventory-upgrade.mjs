@@ -71,6 +71,12 @@ try {
   const {id} = (await market("transactions")).find(d => d.note === "upgrade rental");
   await market("approve", {id});
   await db.exec("reset role");
+  // Simulate a purchase completed by the supplier on 012. It must not be posted twice.
+  const historic=(await query("select id from sc_market.deals where kind='buy' and status='waiting'"))[0];
+  await login(1);
+  await market("approve",historic);
+  await market("finish",historic);
+  await db.exec("reset role");
   // Syntax check only. The local migration ledger is deliberately empty.
   await db.exec(readFileSync("tests/inventory-preflight.sql", "utf8"));
   const before = await snapshot(db);
@@ -100,9 +106,26 @@ try {
   assert.deepEqual(await snapshot(db), before);
   assert.equal((await query("select count(distinct revision)::int n from public.inventories"))[0].n,42);
   console.log("013 preserved all seven tables", Object.values(before).map(a=>a.length));
+  for (let n=14; n<=migrations.length; n++) {
+    await db.exec(sql(n));
+    await rights();
+    const after = await snapshot(db);
+    for (const [name,rows] of Object.entries(before)) {
+      assert.equal(after[name].length,rows.length);
+      rows.forEach(({record},i)=>{
+        for(const [k,v] of Object.entries(record)) assert.deepEqual(after[name][i].record[k],v);
+      });
+    }
+    console.log("preserved 012 records",n);
+  }
+  await login(2);
+  const old=(await market("transactions")).find(d=>d.id===historic.id);
+  assert.equal(old.status,"done");
+  assert.equal(old.received_at,null);
+  await assert.rejects(market("receive",historic),{code:"P0001"});
   await login(1);
   const initial = await stock();
-  assert.equal(initial.available_quantity, start.available_quantity-1);
+  assert.equal(initial.available_quantity, start.available_quantity-2);
   await login(2);
   await assert.rejects(edit(initial), {code:"P0001"});
   await login(1);
@@ -116,7 +139,7 @@ try {
   await assert.rejects(edit(saved), {code:"P0001"});
   const returned = await stock();
   assert.notEqual(returned.revision, saved.revision);
-  assert.equal(returned.available_quantity, start.available_quantity);
+  assert.equal(returned.available_quantity, start.available_quantity-1);
   await login(2);
   await market("order", {stock:start.id, kind:"buy", price:returned.sale_price,
     qty:1, note:"upgrade purchase"});
@@ -125,8 +148,8 @@ try {
   await market("approve", {id:purchase.id});
   await assert.rejects(edit(returned), {code:"P0001"});
   const final = await stock();
-  assert.equal(final.quantity, start.quantity-1);
-  assert.equal(final.available_quantity, start.available_quantity-1);
+  assert.equal(final.quantity, start.quantity-2);
+  assert.equal(final.available_quantity, start.available_quantity-2);
   console.log("checked edit, cross-company denial, stale edits, return and purchase OK");
 } finally {
   await db.close();

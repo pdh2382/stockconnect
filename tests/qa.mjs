@@ -32,6 +32,10 @@ export async function inspect({ buyer, supplier, visit, loginAgain }) {
       };
       await shot(name);
       if (name === "new") {
+        await p.getByRole("button",{name:"다음 8개 →"}).click();
+        await p.getByText(/최근 등록 부품 · 2페이지/).waitFor();
+        await p.getByRole("button",{name:"← 이전"}).click();
+        await p.getByText(/최근 등록 부품 · 1페이지/).waitFor();
         await p
           .locator("main form input:visible")
           .first()
@@ -60,7 +64,7 @@ export async function inspect({ buyer, supplier, visit, loginAgain }) {
         await p.locator("summary").first().waitFor();
         assert.equal(
           await p.locator("details [name=region]").inputValue(),
-          "경기",
+          "경기도",
         );
         assert.equal(await p.locator("[name=code]").inputValue(), "DEMO-Z999");
         assert.equal(
@@ -100,6 +104,12 @@ export async function inspect({ buyer, supplier, visit, loginAgain }) {
   await buyer.locator("#password").fill("invalid-example");
   await buyer.locator("form button[type=submit]").click();
   await buyer.getByText(/비밀번호가 일치하지 않습니다/).waitFor();
+  if ((await buyer.locator('meta[name="stockconnect-environment"][content="local-only"]').count())>0) {
+    await buyer.screenshot({path:"coverage/signup-validation.png",fullPage:true});
+    await buyer.getByRole("link",{name:"비밀번호 재설정"}).click();
+    await buyer.getByRole("button",{name:"재설정 메일 요청"}).waitFor();
+    await buyer.screenshot({path:"coverage/reset.png",fullPage:true});
+  }
   await visit(buyer, "/search?q=DEMO-6205");
   await buyer.waitForURL(/login\?next=/);
   await loginAgain();

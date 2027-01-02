@@ -132,6 +132,7 @@ export default function LoginPage() {
           </button>
 
         </form>
+        <Link href="/reset-password" className="mt-4 block text-center text-sm font-bold text-primary">비밀번호 재설정</Link>
 
         <p className="mt-6 text-center text-sm text-muted">
           아직 계정이 없으신가요?{" "}

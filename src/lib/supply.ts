@@ -5,16 +5,17 @@ export function supplyOptions(need: Need, stocks: Stock[]) {
   return stocks
     .filter(
       (s) =>
-        s.qty > 0 && s[need.kind] &&
-        !need.proposals?.some((f) => f.code === s.code && f.maker === s.maker),
+        !s.archived && s.qty > 0 && s[need.kind] &&
+        !need.proposals?.some((f) => f.part_id ? f.part_id===s.part_id : f.code === s.code && f.maker === s.maker),
     )
     .map((s) => ({
       ...s,
+      exact: !!need.part_id && need.part_id === s.part_id,
       sameMaker: !!need.maker?.trim() && s.maker.trim() === need.maker.trim(),
       matches: !!s.code.trim() && s.code.trim().toLowerCase() === need.code.trim().toLowerCase(),
       price: need.kind === "buy" ? s.sale : s.rental,
     }))
-    .sort((a, b) => Number(b.matches) - Number(a.matches));
+    .sort((a, b) => Number(b.exact)-Number(a.exact) || Number(b.matches) - Number(a.matches) || Number(b.sameMaker)-Number(a.sameMaker));
 }
 
 export function matchingNeeds(rows: Need[], stocks: Stock[]) {

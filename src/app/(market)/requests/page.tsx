@@ -1,8 +1,18 @@
+import { describeSpecs } from "@/lib/specs";
 import { market, type Need, inventoryRows } from "@/lib/market";
 import { total, won } from "@/lib/pricing";
 import { Proposal, RequestForm, Submit } from "@/components/MarketForms";
 import { supplyOptions, matchingNeeds, comparison } from "@/lib/supply";
 import Link from "next/link";
+function proposalSummary(f: NonNullable<Need["proposals"]>[number]) {
+  return [
+    f.supplier, [f.name, f.code, f.maker].join(" · "),
+    f.qty + "개 · 단가 " + won(f.price),
+    f.delivery + (f.ends ? " ~ " + f.ends : ""),
+    "총액 " + total(f.price, f.qty, f.delivery, f.ends),
+  ].join("\n");
+}
+
 export default async function Requests({
   searchParams,
 }: {
@@ -108,7 +118,7 @@ export default async function Requests({
                 <b>{!manage ? "관리자만 제안 가능" : options.length ? "공급 제안 가능" : "제안 가능한 재고 없음"}</b>
                 {options.filter(s => s.matches).map(s => (
                   <p key={s.id}>
-                    품번 일치 · {s.maker} · 제조사 {s.sameMaker ? "일치" : "확인 필요"} ·
+                    {s.exact ? "공통 부품 일치" : "품번 후보 · 규격 확인 필요"} · {s.maker} · 제조사 {s.sameMaker ? "일치" : "확인 필요"} ·
                     가용 {s.qty}개 · {s.qty >= n.qty ? "수량 충족" : (n.qty-s.qty)+"개 부족"}
                   </p>
                 ))}
@@ -121,6 +131,7 @@ export default async function Requests({
             <p>
               {n.maker} · {n.code}
             </p>
+            <p>요청 규격 · {describeSpecs(n.catalog_specs ?? null) || n.requested_specs || "별도 규격 없음"}</p>
             <p>{n.note}</p>
             {n.mine && (
               <h3 className="font-bold mt-4">
@@ -144,7 +155,7 @@ export default async function Requests({
                   </span>
                 </div>
                 <p>
-                  {f.name} · {f.maker} · {f.code}
+                  {f.name} · {f.maker} · {f.code} · {n.part_id && n.part_id===f.part_id ? "공통 부품 일치" : "규격 및 호환성 확인 필요"}
                 </p>
                 <p>
                   공급 {f.delivery} {f.ends && "~ " + f.ends} · 개당{" "}
@@ -176,22 +187,22 @@ export default async function Requests({
                         <Submit
                           action="accept"
                           confirmation={
-                            f.qty +
-                            "개 · " +
-                            total(f.price, f.qty, f.delivery, f.ends) +
-                            "으로 거래를 승인하고 요청을 마감할까요?" +
+                            "거래를 승인하고 요청을 마감합니다. 다른 제안은 자동 거절됩니다." +
                             (n.qty > f.qty
                               ? " 부족한 " +
                                 (n.qty - f.qty) +
                                 "개는 별도 요청해야 합니다."
                               : "")
                           }
+                          summary={proposalSummary(f)}
                           fields={{ id: n.id, offer: f.id }}
                           label="수락"
                         />
                       )}
                       <Submit
                         action="decline"
+                        confirmation="이 공급 제안을 거절합니다."
+                        summary={proposalSummary(f)}
                         fields={{ id: n.id, offer: f.id }}
                         label="거절"
                         secondary

@@ -1,3 +1,4 @@
+import { displayValue } from "@/lib/specs";
 import Link from "next/link";
 import { market, type Listing } from "@/lib/market";
 import { Order } from "@/components/MarketForms";
@@ -42,9 +43,9 @@ export default async function Detail({
             <dl className="mt-4 rounded-lg bg-slate-50 p-4 text-sm">
               {specs.map(([k, v]) => (
                 <div key={k} className="grid grid-cols-3 gap-2 py-1">
-                  <dt className="font-semibold">{k}</dt>
+                  <dt className="font-semibold">{k==="입력 원문"?"변환 전 원문":k}</dt>
                   <dd className="col-span-2">
-                    {typeof v === "string" ? v : JSON.stringify(v)}
+                    {displayValue(v)}
                   </dd>
                 </div>
               ))}

@@ -69,6 +69,8 @@ export default async function EditInventoryPage({
     .select(`
       id,
       revision,
+      private_specs,
+      archived_at,
       quantity,
       available_quantity,
       is_for_sale,
@@ -85,7 +87,8 @@ export default async function EditInventoryPage({
         description
       )
     `)
-    .eq("id", id)
+    .is("deleted_at", null)
+      .eq("id", id)
     .eq("company_id", membership.company_id)
     .maybeSingle();
 
@@ -98,12 +101,15 @@ export default async function EditInventoryPage({
     return (
       <section className="mx-auto max-w-4xl px-6 py-12">
         <p className="text-danger">
-          재고 정보를 불러오지 못했습니다.
+          {error.code === "42703"
+            ? "연결된 DB에 재고 수정용 업데이트가 없습니다. 관리자에게 013 이후 적용 여부를 문의하세요."
+            : "재고 정보를 불러오지 못했습니다."}
         </p>
       </section>
     );
   }
 
+  if (inventory?.archived_at) redirect("/inventory?view=archived");
   if (!inventory) {
     notFound();
   }

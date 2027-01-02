@@ -1,5 +1,6 @@
 "use client";
 
+import { signupMessage } from "@/lib/signup";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -22,6 +23,7 @@ export default function SignupPage() {
 
     setError("");
 
+    if (loading) return;
     if (password.length < 8) {
       setError("비밀번호는 8자 이상이어야 합니다.");
       return;
@@ -42,12 +44,12 @@ export default function SignupPage() {
         });
 
       if (signupError) {
-        setError("가입을 완료하지 못했습니다. 이메일과 비밀번호 조건을 확인한 뒤 다시 시도해 주세요.");
+        setError(signupMessage(signupError));
         return;
       }
 
       if (!data.session) {
-        setError("이메일 인증 또는 로그인 상태를 확인해 주세요.");
+        setError(signupMessage());
         return;
       }
 
@@ -55,7 +57,7 @@ export default function SignupPage() {
       router.refresh();
 
     } catch {
-      setError("회원가입 중 오류가 발생했습니다.");
+      setError(signupMessage({status:0}));
     } finally {
       setLoading(false);
     }
@@ -109,6 +111,7 @@ export default function SignupPage() {
               비밀번호
             </label>
 
+            <p className="mb-2 text-xs text-muted">8자 이상 · 문자, 숫자와 기호 조합을 권장합니다.</p>
             <input
               id="password"
               type="password"
@@ -155,6 +158,7 @@ export default function SignupPage() {
           </button>
 
         </form>
+        <Link href="/reset-password" className="mt-4 block text-center text-sm font-bold text-primary">비밀번호 재설정</Link>
 
         <p className="mt-6 text-center text-sm text-muted">
           이미 계정이 있으신가요?{" "}

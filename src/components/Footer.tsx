@@ -59,9 +59,7 @@ export default function Footer() {
             © 2026 StockConnect. All rights reserved.
           </p>
 
-          <span className="rounded-md bg-slate-200 px-3 py-1 text-xs text-secondary">
-            공모전 시연용 · 실제 결제 없음
-          </span>
+
 
         </div>
       </div>

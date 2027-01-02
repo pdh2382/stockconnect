@@ -14,6 +14,8 @@ export type Listing = {
 };
 type Mode = "buy" | "rent";
 export type Deal = {
+  received_at: string | null;
+  part_id: string;
   id: string;
   partner: string;
   outgoing: boolean;
@@ -31,6 +33,9 @@ export type Deal = {
   need: string | null;
 };
 export type Need = {
+  part_id?: string | null;
+  catalog_specs?: Record<string,unknown>;
+  requested_specs?: string;
   id: string;
   title: string;
   part: string;
@@ -56,6 +61,7 @@ export type Need = {
         ends: string;
         status: "accepted" | "rejected" | "waiting";
         supplier: string;
+        part_id?: string;
         name: string;
         maker: string;
         code: string;
@@ -63,6 +69,9 @@ export type Need = {
       }[];
 };
 export type Stock = {
+  part_id: string;
+  owned: number;
+  archived: boolean;
   id: string;
   label: string;
   code: string;
@@ -118,14 +127,16 @@ export async function inventoryRows(db: Awaited<ReturnType<typeof createClient>>
     const { data, error } = await db
       .from("inventories")
       .select(
-        "id,available_quantity,is_for_sale,is_for_rent,sale_price,rental_price,parts(name,part_number,manufacturer)",
+        "id,part_id,quantity,archived_at,available_quantity,is_for_sale,is_for_rent,sale_price,rental_price,parts(name,part_number,manufacturer)",
       )
+      .is("deleted_at", null)
       .order("id").range(offset, offset + 499);
     if (error) throw Error("재고 조회 실패");
     stocks.push(...(data ?? []).map((s) => {
       const p = Array.isArray(s.parts) ? s.parts[0] : s.parts;
       return {
         id: s.id,
+        part_id:s.part_id, owned:s.quantity, archived:!!s.archived_at,
         code: p?.part_number ?? "",
         maker: p?.manufacturer ?? "",
         sale: s.sale_price,

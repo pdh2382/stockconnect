@@ -18,12 +18,13 @@ function Activity({ title, items }: { title: string; items: Entry[] }) {
 
 export default async function Dashboard() {
   const { db, rows, manage, companyId, today } = await market<Deal>("transactions");
-  const [requests, stocks, company] = await Promise.all([
+  const [requests, allStocks, company] = await Promise.all([
     db.rpc("market", { action: "requests", payload: {} }),
     inventoryRows(db),
     db.from("companies").select("name").eq("id", companyId).single(),
   ]);
   if (requests.error || !company.data) throw Error("기업 현황 조회 실패");
+  const stocks = allStocks.filter(s=>!s.archived);
   const needs = requests.data as Need[];
   const matches = matchingNeeds(needs, stocks);
   const own = needs.filter(n => n.mine && !n.closed && n.days >= 0);
@@ -48,8 +49,8 @@ export default async function Dashboard() {
     const status = { waiting:"승인 대기", approved:"승인", rejected:"거절", cancelled:"취소", done:"완료" }[d.status];
     if (recent.length < 5) recent.push([href, status, detail]);
     if (!d.outgoing && d.status === "waiting") tasks.push([href,"받은 요청 검토",detail]);
-    if (!d.outgoing && d.status === "approved" && d.kind === "buy")
-      tasks.push([href,"인도 후 거래 완료 확인",detail]);
+    if (d.outgoing && d.status === "approved" && d.kind === "buy")
+      tasks.push([href,"입고 대기 · 인수 확인",detail]);
     if (d.status === "approved" && d.kind === "rent")
       tasks.push([href,(d.outgoing ? "반납 예정 " : "반납 확인 ") + d.ends,detail]);
     if (d.outgoing && ["approved","rejected"].includes(d.status)) updates.push([href,status,detail]);
@@ -66,6 +67,8 @@ export default async function Dashboard() {
     <small>{company.data.name} · {today}</small>
     <h1>기업 대시보드</h1>
     <p>진행 중인 거래 중 보낸 요청 {active.filter(d => d.outgoing).length}건 · 공급 요청 {active.filter(d => !d.outgoing).length}건</p>
+    <p>보관 포함 보유 {allStocks.reduce((n,s)=>n+s.owned,0)}개 · 거래 활성 {stocks.filter(s=>s.qty>0 && (s.buy || s.rent)).length}종 · 보관 {allStocks.length-stocks.length}종</p>
+    <p>구매 입고 대기 {active.filter(d => d.outgoing && d.kind === "buy" && d.status === "approved").reduce((n,d)=>n+d.qty,0)}개</p>
     <div className="actions my-5">
       <Link className="blueBtn" href="/search">부품 검색</Link>
       {manage && <>

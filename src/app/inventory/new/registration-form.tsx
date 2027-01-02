@@ -1,4 +1,5 @@
 "use client";
+import QuantityFields from "@/components/QuantityFields";
 
 import { useState, type FormEvent } from "react";
 import { MAX_DESCRIPTION, MAX_PART_TEXT, MAX_PG_INTEGER, type CatalogPart } from "@/lib/inventory/validation";
@@ -23,6 +24,8 @@ export default function InventoryRegistrationForm() {
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<CatalogPart | null>(null);
   const [newPart, setNewPart] = useState(false);
+  const [quantity,setQuantity]=useState("");
+  const [availableQuantity,setAvailableQuantity]=useState("0");
   const [sale, setSale] = useState(false);
   const [rent, setRent] = useState(false);
 
@@ -128,14 +131,8 @@ export default function InventoryRegistrationForm() {
               </div>
             )}
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm font-medium">
-                전체 보유 수량 (개)
-                <input name="quantity" type="number" min={0} max={MAX_PG_INTEGER} step={1} className={input} required />
-              </label>
-              <label className="text-sm font-medium">
-                거래 가능 수량 (개)
-                <input name="available_quantity" type="number" min={0} max={MAX_PG_INTEGER} step={1} defaultValue={0} className={input} required />
-              </label>
+              <QuantityFields total={quantity} available={availableQuantity} setTotal={setQuantity}
+              setAvailable={setAvailableQuantity} className={input} />
             </div>
             <p className="mt-2 text-xs text-muted">다른 기업에는 거래 가능 수량만 표시됩니다.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">

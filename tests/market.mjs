@@ -43,6 +43,25 @@ const stock = (
 await query(
   "select public.register_inventory('숨김','SC2','Maker','모터',5,0)",
 );
+const spare = (await query(
+  "select public.register_inventory('여분','SC3','Maker','모터',2,2,true,false,100,null) id",
+))[0].id;
+const version = (await query("select revision from public.inventories where id=$1",[spare]))[0].revision;
+await query("select public.update_inventory_checked($1,$2,4,3,false,true,null,200)", [spare,version]);
+assert.deepEqual(await query("select quantity,available_quantity,is_for_sale,is_for_rent,sale_price,rental_price from public.inventories where id=$1",[spare]),
+  [{quantity:4,available_quantity:3,is_for_sale:false,is_for_rent:true,sale_price:null,rental_price:200}]);
+const manage=(id,action,rev)=>query("select public.manage_inventory($1,coalesce($2::uuid,(select revision from public.inventories where id=$1)),$3)",[id,rev??null,action]);
+await assert.rejects(query("select public.delete_inventory($1)",[spare]),{code:"42501"});
+await assert.rejects(manage(spare,"delete"),/0개/);
+await assert.rejects(manage(spare,"archive",version),/변경/);
+await manage(spare,"archive");
+assert.deepEqual(await query("select quantity,available_quantity,is_for_rent from public.inventories where id=$1",[spare]),[{quantity:4,available_quantity:0,is_for_rent:false}]);
+await manage(spare,"restore");
+await query("select public.update_inventory_checked(id,revision,0,0,false,false) from public.inventories where id=$1",[spare]);
+await manage(spare,"delete");
+assert.deepEqual(await query("select id from public.inventories where id=$1",[spare]),[]);
+assert.equal((await query("select id from public.parts where part_number='SC3'")).length,1);
+console.log("inventory edit, delete and catalog retention OK");
 const counts = async (t, v) =>
   assert.deepEqual(
     await query(
@@ -82,15 +101,20 @@ for (const p of [
 ])
   await assert.rejects(rpc("order", { ...order, ...p }));
 await rpc("order", order);
+const cancelled = (await rpc("transactions"))[0].id;
+await rpc("cancel", {id:cancelled});
+assert.equal((await rpc("transactions"))[0].status,"cancelled");
 await rpc("order", order);
-const [one, two] = await rpc("transactions");
+await rpc("order", order);
+const [one, two] = (await rpc("transactions")).filter(t => t.status === "waiting");
 await db.exec(`reset role;
   insert into auth.users values ('10000000-0000-0000-0000-000000000007');
   insert into public.company_members(company_id,user_id,role)
     select company_id,'10000000-0000-0000-0000-000000000007','member'
     from public.company_members where user_id='10000000-0000-0000-0000-000000000005'`);
 await login(7);
-assert.equal((await rpc("transactions")).length, 2);
+for (const action of ["delete","archive","restore"]) await assert.rejects(manage(stock,action),/권한/);
+assert.equal((await rpc("transactions")).length, 3);
 for (const action of ["approve", "reject"])
   await assert.rejects(rpc(action, { id: one.id }), /관리자만/);
 await assert.rejects(query(
@@ -120,8 +144,15 @@ console.log("stale edit and legacy write blocked");
 await counts(6, 3);
 for (const t of [one, two]) await assert.rejects(rpc("approve", { id: t.id }));
 await rpc("reject", { id: two.id });
-await rpc("finish", { id: one.id });
+assert.equal((await rpc("transactions")).find(t=>t.id===two.id).status,"rejected");
+await counts(6,3);
+await assert.rejects(rpc("finish", {id:one.id}));
+await assert.rejects(rpc("receive", {id:one.id}));
 await login(4);
+await rpc("receive", {id:one.id});
+await assert.rejects(rpc("receive", {id:one.id}));
+assert.deepEqual(await query("select quantity,available_quantity,is_for_sale,is_for_rent from public.inventories"),
+  [{quantity:4,available_quantity:0,is_for_sale:false,is_for_rent:false}]);
 assert.equal(
   (await rpc("transactions")).find((t) => t.status === "done").price,
   1200,
@@ -136,6 +167,10 @@ const rent = {
   starts,
   ends: starts,
 };
+for (const invalid of [
+  { price: 1 }, { ends: null }, { ends: "2001-01-01" },
+  { starts: "2001-01-01", ends: "2001-01-02" },
+]) await assert.rejects(rpc("order", { ...rent, ...invalid }), {code:"P0001"});
 await rpc("order", rent);
 const id = (await rpc("transactions"))[0].id;
 await login(5);
@@ -179,6 +214,10 @@ const alternative = (await query(
 await rpc("offer", {
   id: need, stock: alternative, qty: 2, price: 1400, delivery: starts, note: "배송",
 });
+await assert.rejects(manage(alternative,"archive"),/제안/);
+await assert.rejects(manage(alternative,"delete"),/제안/);
+await db.exec("reset role");
+await assert.rejects(query("delete from public.inventories where id=$1",[alternative]),{code:"23503"});
 await login(5);
 assert.equal((await rpc("requests"))[0].proposals.length, 1);
 await login(4);
@@ -209,11 +248,27 @@ await assert.rejects(rpc("accept", accept));
 assert.equal((await rpc("transactions"))[0].need, need);
 await login(5);
 await counts(4, 1);
+await assert.rejects(manage(stock,"archive"),/진행/);
+await login(4);
+await rpc("receive",{id:(await rpc("transactions")).find(t=>t.need===need).id});
+assert.deepEqual(await query("select quantity,available_quantity from public.inventories"),[{quantity:6,available_quantity:0}]);
+await login(5);
+await manage(stock,"archive");
+await manage(stock,"restore");
+await db.exec("reset role");
+await assert.rejects(query("delete from public.inventories where id=$1",[stock]),{code:"23503"});
+await login(6);
+await query("select public.update_inventory_checked(id,revision,0,0,false,false,null,null) from public.inventories where id=$1",[alternative]);
+await manage(alternative,"delete");
+assert.ok((await query("select deleted_at from public.inventories where id=$1",[alternative]))[0].deleted_at);
+await login(4);
+assert.equal((await rpc("requests"))[0].proposals.length,2);
 console.log("C urgent offer OK");
 await db.exec("reset role; set role anon");
 await assert.rejects(rpc("search"));
 await assert.rejects(query("select * from sc_market.deals"));
 console.log("D isolation OK");
+await (await import("./receipts.mjs")).receipts({db,query,rpc,login,manage});
 await db.exec("reset role");
 for (let i = 0; i < 2; i++)
   await db.exec(readFileSync("supabase/seed.sql", "utf8"));

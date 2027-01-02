@@ -16,7 +16,7 @@ function searchable(value: string) {
 export default async function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{ view?: string; q?: string | string[] }>;
 }) {
   const supabase = await createClient();
 
@@ -62,7 +62,7 @@ export default async function InventoryPage({
     await supabase
       .from("inventories")
       .select(`
-        id,
+        id, part_id, revision, archived_at,
         quantity,
         available_quantity,
         is_for_sale,
@@ -78,6 +78,7 @@ export default async function InventoryPage({
           category
         )
       `)
+      .is("deleted_at", null)
       .eq("company_id", membership.company_id)
       .order("created_at", { ascending: false });
 
@@ -91,14 +92,16 @@ export default async function InventoryPage({
     return (
       <section className="mx-auto max-w-6xl px-6 py-16">
         <p className="text-danger">
-          재고 정보를 불러오지 못했습니다.
+          {inventoryError.code==="42703"?"연결된 DB에 재고 업데이트가 필요합니다. 013~016 적용 여부를 확인하세요.":"재고 정보를 불러오지 못했습니다."}
         </p>
       </section>
     );
   }
 
-  const items = inventories ?? [];
-  const { q } = await searchParams;
+  const { q, view } = await searchParams;
+  const archived = view === "archived";
+  const items = (inventories ?? []).filter(i=>!!i.archived_at===archived);
+  const {data:states} = canManage ? await supabase.rpc("inventory_status",{}) : {data:null};
   const query = typeof q === "string" ? q.trim().slice(0, 120) : "";
   const queryKey = searchable(query);
   const rows = query ? items.filter((item) => {
@@ -197,17 +200,22 @@ export default async function InventoryPage({
         ))}
       </div>
 
+      <nav className="mb-4 flex gap-5 font-bold text-primary" aria-label="재고 상태">
+        <Link href="/inventory" aria-current={!archived?"page":undefined} className={!archived?"underline":""}>관리 중</Link>
+        <Link href="/inventory?view=archived" aria-current={archived?"page":undefined} className={archived?"underline":""}>보관됨</Link>
+      </nav>
       {/* 재고 목록 */}
       <div className="overflow-hidden rounded-xl
                       border border-border bg-surface">
 
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border p-6">
           <div>
-            <h2 className="text-lg font-bold">보유 부품 목록</h2>
+            <h2 className="text-lg font-bold">{archived?"보관된 부품":"보유 부품 목록"}</h2>
             {query && <p className="mt-1 text-sm text-muted">{rows.length}종 검색됨</p>}
           </div>
           {items.length > 0 && (
             <form action="/inventory" className="flex flex-wrap items-center gap-2" role="search">
+              {archived && <input type="hidden" name="view" value="archived" />}
               <input
                 name="q"
                 type="search"
@@ -219,7 +227,7 @@ export default async function InventoryPage({
                 className="min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-blue-100"
               />
               <button type="submit" className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-background">검색</button>
-              {query && <Link href="/inventory" className="px-2 text-sm text-primary hover:underline">초기화</Link>}
+              {query && <Link href={archived?"/inventory?view=archived":"/inventory"} className="px-2 text-sm text-primary hover:underline">초기화</Link>}
             </form>
           )}
         </div>
@@ -240,10 +248,10 @@ export default async function InventoryPage({
             </h3>
 
             <p className="mt-2 text-sm text-muted">
-              보유하고 있는 예비부품을 등록해 보세요.
+              {archived?"보관한 재고가 여기에 표시됩니다.":"보유하고 있는 예비부품을 등록해 보세요."}
             </p>
 
-            {canManage && (
+            {canManage && !archived && (
               <Link
                 href="/inventory/new"
                 className="mt-6 rounded-lg bg-primary
@@ -333,8 +341,14 @@ export default async function InventoryPage({
                       {canManage && (
                         <td className="px-6 py-4">
                           <InventoryActions
-                            inventoryId={item.id}
-                            partName={part?.name ?? "부품"}
+                            inventoryId={item.id} partId={item.part_id} revision={item.revision} archived={archived}
+                            quantity={item.quantity} flags={states?.[item.id]}
+                            summary={[
+                              part?.name, part?.part_number, part?.manufacturer,
+                              "전체 " + item.quantity + "개 · 거래 가능 " + item.available_quantity + "개",
+                              item.is_for_sale && "판매 " + item.sale_price?.toLocaleString("ko-KR") + "원",
+                              item.is_for_rent && "일일 대여 " + item.rental_price?.toLocaleString("ko-KR") + "원",
+                            ].filter(Boolean).join("\n")}
                           />
                         </td>
                       )}

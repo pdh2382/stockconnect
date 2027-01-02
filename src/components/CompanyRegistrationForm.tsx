@@ -123,7 +123,7 @@ export default function CompanyRegistrationForm() {
         return;
       }
 
-      router.replace("/onboarding");
+      router.replace("/company");
       router.refresh();
 
     } catch {

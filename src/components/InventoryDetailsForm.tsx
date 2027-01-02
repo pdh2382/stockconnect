@@ -1,4 +1,9 @@
 "use client";
+import QuantityFields from "@/components/QuantityFields";
+import { describeSpecs } from "@/lib/specs";
+import SpecEditor from "./SpecEditor";
+import { PriceHint, usePrices } from "./PriceHint";
+import { notifySuccess } from "./ActionNotice";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -15,6 +20,7 @@ export type Part = {
 };
 
 export type Inventory = {
+  private_specs?: Record<string,unknown> | null;
   revision: string;
   id: string;
   quantity: number;
@@ -69,11 +75,8 @@ export default function InventoryDetailsForm({
   const [description, setDescription] =
     useState(part?.description ?? "");
 
-  const [simpleSpec,setSimpleSpec]=useState("");
-  const [specifications, setSpecifications] =
-    useState(
-      JSON.stringify(part?.specifications ?? {}, null, 2)
-    );
+  const [specs,setSpecs] = useState<Record<string,unknown> | null>(inventory?.private_specs ?? {});
+  const prices = usePrices(part?.id);
 
   const [quantity, setQuantity] = useState(
   String(inventory?.quantity ?? 1)
@@ -101,12 +104,13 @@ const [rentalPrice, setRentalPrice] = useState(
 );
 
   const [loading, setLoading] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const [error, setError] = useState("");
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    if (loading) return;
+    if (loading || conflict) return;
 
     setError("");
 
@@ -169,74 +173,43 @@ const [rentalPrice, setRentalPrice] = useState(
       return;
     }
 
-    // 5. JSON 규격 검증
-    let parsedSpecs: Record<string, unknown>;
-
-    try {
-      const parsed = JSON.parse(specifications || "{}");
-
-      if (
-        parsed === null ||
-        typeof parsed !== "object" ||
-        Array.isArray(parsed)
-      ) {
-        throw new Error("Invalid specifications");
-      }
-
-      parsedSpecs = parsed;
-      if(!part && simpleSpec.trim()) parsedSpecs["규격 메모"]=simpleSpec.trim();
-    } catch {
-      setError("세부 규격을 올바른 JSON 형식으로 입력해 주세요.");
+    if (!specs) {
+      setError("규격 변환 후 저장할 내용을 확인해 주세요.");
       return;
     }
-
-    // 6. RPC 호출
     setLoading(true);
-
     try {
-      const inventoryParams = {
-  p_quantity: total,
-  p_available_quantity: available,
-  p_is_for_sale: isForSale,
-  p_is_for_rent: isForRent,
-  p_sale_price: isForSale ? sale : null,
-  p_rental_price: isForRent ? rental : null,
-};
+      const { error: rpcError } = await supabase.rpc("save_inventory", {
+        p_data: {
+          id: inventory?.id, revision, part_id: part?.id,
+          name:name.trim(), code:partNumber.trim(), maker:manufacturer.trim(),
+          category:category.trim(), description:description.trim(),
+          ...(part ? {notes:specs} : {specs}),
+          quantity:total, available, sale:isForSale, rent:isForRent,
+          price:isForSale ? sale : null, daily:isForRent ? rental : null,
+        },
+      });
 
-const { error: rpcError } = inventory
-  ? await supabase.rpc("update_inventory_checked", {
-      p_revision: revision,
-      p_inventory_id: inventory.id,
-      ...inventoryParams,
-    })
-  : await supabase.rpc("register_inventory", {
-      p_name: name.trim(),
-      p_part_number: partNumber.trim(),
-      p_manufacturer: manufacturer.trim(),
-      p_category: category.trim(),
-      p_specifications: parsedSpecs,
-      p_description: description.trim() || null,
-      ...inventoryParams,
-    });
-    
-    if (rpcError) {
-
-  if (rpcError.code === "23505") {
-    setError("이미 등록된 재고입니다.");
-  } else if (rpcError.code === "P0001") {
-    setError(rpcError.message);
-  } else {
-    setError(
-      isEditing
-        ? "재고 수정 중 오류가 발생했습니다."
-        : "재고 등록 중 오류가 발생했습니다."
-    );
-  }
-
-  return;
-}
+      if (rpcError) {
+        if (rpcError.code === "23505") {
+          setError("이미 등록된 재고입니다. 재고 관리 또는 보관함에서 확인하세요.");
+        } else if (rpcError.code === "P0001") {
+          if (isEditing && rpcError.message.includes("재고가 변경되었거나")) {
+            setConflict(true);
+            setError("재고가 변경되었거나 수정 권한이 없습니다. 입력한 내용을 따로 보관한 후 최신 정보를 불러오세요. 저장하지 않은 입력은 사라집니다.");
+          } else {
+            setError(rpcError.message);
+          }
+        } else if (rpcError.code === "PGRST202") {
+          setError("연결된 DB에 재고 저장 기능 업데이트가 필요합니다. 관리자에게 문의하세요.");
+        } else {
+          setError(isEditing ? "재고 수정 중 오류가 발생했습니다." : "재고 등록 중 오류가 발생했습니다.");
+        }
+        return;
+      }
 
       // 7. 등록 완료 후 재고 목록으로 이동
+      notifySuccess(isEditing ? "재고를 수정했습니다." : "재고를 등록했습니다.");
       router.replace("/inventory");
       router.refresh();
 
@@ -346,23 +319,8 @@ const { error: rpcError } = inventory
             />
           </label>
 
-          {!part && <label className="space-y-2 md:col-span-2 text-sm font-medium">규격 메모 (선택)<input className={inputClass} placeholder="예) 내경 25 mm, 외경 52 mm, 양면 고무 씰" value={simpleSpec} maxLength={500} onChange={e=>setSimpleSpec(e.target.value)}/></label>}
-          <details className="md:col-span-2" open={!!part}><summary className="cursor-pointer text-sm font-medium">{part?"등록 규격":"고급 규격 입력 (JSON)"}</summary>
-          <label className="space-y-2 md:col-span-2">
-            <span className="text-sm font-medium">
-              세부 규격 (JSON)
-            </span>
-            <textarea
-              className={`${inputClass} font-mono text-sm`}
-              rows={4}
-              value={specifications}
-              onChange={(e) => setSpecifications(e.target.value)}
-              readOnly={!!part}
-            />
-            <span className="block text-xs text-muted">
-              입력할 규격이 없다면 그대로 두세요. 규격 메모는 같은 이름의 항목보다 우선합니다.
-            </span>
-          </label></details>
+          {part && <p className="whitespace-pre-line text-sm md:col-span-2">공통 규격 · {describeSpecs(part.specifications) || "등록된 규격 없음"}</p>}
+          <SpecEditor common={part?.specifications} initial={inventory?.private_specs ?? {}} change={setSpecs} />
 
         </div>
       </section>
@@ -377,39 +335,8 @@ const { error: rpcError } = inventory
 
         <div className="grid gap-5 md:grid-cols-2">
 
-          <label className="space-y-2">
-            <span className="text-sm font-medium">
-              전체 보유 수량 *
-            </span>
-            <input
-              type="number"
-              min="0"
-              max="2147483647"
-              step="1"
-              className={inputClass}
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              required
-            />
-          </label>
-
-          <label className="space-y-2">
-            <span className="text-sm font-medium">
-              거래 가능 수량 *
-            </span>
-            <input
-              type="number"
-              min="0"
-              max={quantity}
-              step="1"
-              className={inputClass}
-              value={availableQuantity}
-              onChange={(e) =>
-                setAvailableQuantity(e.target.value)
-              }
-              required
-            />
-          </label>
+          <QuantityFields total={quantity} available={availableQuantity} setTotal={setQuantity}
+              setAvailable={setAvailableQuantity} className={inputClass} />
 
         </div>
 
@@ -426,6 +353,7 @@ const { error: rpcError } = inventory
         <h2 className="text-xl font-bold">
           거래 조건
         </h2>
+        {!part && <p className="text-sm text-muted">신규 부품은 비교할 등록가격이 없습니다. 기존 품번은 공통 부품을 선택하면 타사 등록가를 확인할 수 있습니다.</p>}
 
         <div className="space-y-3">
           <label className="flex items-center gap-3">
@@ -455,6 +383,7 @@ const { error: rpcError } = inventory
               />
             </label>
           )}
+          {isForSale && part && <PriceHint prices={prices} mode="sale" apply={setSalePrice} />}
         </div>
 
         <hr className="border-border" />
@@ -487,6 +416,7 @@ const { error: rpcError } = inventory
               />
             </label>
           )}
+          {isForRent && part && <PriceHint prices={prices} mode="rent" apply={setRentalPrice} />}
         </div>
 
       </section>
@@ -498,6 +428,12 @@ const { error: rpcError } = inventory
                      p-4 text-sm text-danger"
         >
           {error}
+          {conflict && (
+            <button type="button" className="mt-3 block font-bold underline"
+              onClick={() => window.location.reload()}>
+              최신 재고 다시 불러오기
+            </button>
+          )}
         </div>
       )}
 
@@ -520,7 +456,7 @@ const { error: rpcError } = inventory
 
   <button
     type="submit"
-    disabled={loading}
+    disabled={loading || conflict}
     className="rounded-lg bg-primary px-6 py-3
                font-medium text-white
                hover:bg-primary-hover

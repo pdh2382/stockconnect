@@ -36,4 +36,26 @@ WHERE tgrelid='public.inventories'::regclass AND NOT tgisinternal;
 SELECT mode, granted, count(*) FROM pg_locks
 WHERE relation='public.inventories'::regclass AND pid<>pg_backend_pid()
 GROUP BY mode, granted;
+SELECT column_name, data_type, is_nullable, column_default
+FROM information_schema.columns WHERE table_schema='public' AND table_name='inventories'
+ORDER BY ordinal_position;
+SELECT pg_get_triggerdef(oid) FROM pg_trigger
+WHERE tgrelid='public.inventories'::regclass AND NOT tgisinternal;
+SELECT pg_get_functiondef(p.oid) FROM pg_proc p
+WHERE (p.pronamespace='public'::regnamespace AND p.proname IN
+  ('market','register_inventory','update_inventory','update_inventory_checked','delete_inventory'))
+OR (p.pronamespace='sc_market'::regnamespace AND p.proname='bump_revision');
+SELECT n.nspname, c.relname, c.relrowsecurity, c.relforcerowsecurity
+FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname IN ('public','sc_market') AND c.relkind='r';
+SELECT schemaname, tablename, policyname, roles, cmd, qual, with_check
+FROM pg_policies WHERE schemaname IN ('public','sc_market');
+SELECT (SELECT count(*) FROM public.companies) companies,
+       (SELECT count(*) FROM public.company_members) members,
+       (SELECT count(*) FROM public.parts) parts,
+       (SELECT count(*) FROM sc_market.needs) needs,
+       (SELECT count(*) FROM sc_market.offers) offers;
+SELECT state, wait_event_type, count(*), min(xact_start) oldest_transaction
+FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()
+GROUP BY state, wait_event_type;
 COMMIT;
